@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from clients.embedding import get_dense_embedding_client, get_sparse_embedding_client
 from clients.llm_client import get_llm_client
 from clients.sql_recordmanger import get_sql_record_manager
-from clients.vectoreclient import get_qdrant_client, get_vector_store
+from clients.vectoreclient import ensure_collection, get_qdrant_client, get_vector_store
 from exception.client_exception import (
     EmbeddingClientError,
     LLMClientError,
@@ -59,17 +59,25 @@ class TestEmbeddingClient:
             assert exc_info.value.error_code == "DENSE_EMBEDDING_INIT_FAILED"
 
     def test_get_sparse_embedding_client(self):
-        """Test getting sparse embedding client (placeholder)."""
+        """Sparse client is a fastembed model built from the configured name."""
         mock_settings = Mock(spec=Settings)
-        result = get_sparse_embedding_client(mock_settings)
-        # Currently returns None as it's a placeholder
-        assert result is None
+        mock_settings.sparse_embedding_model = "Qdrant/bm25"
+
+        with patch('clients.embedding.FastEmbedSparse') as mock_sparse:
+            result = get_sparse_embedding_client(mock_settings)
+
+        mock_sparse.assert_called_once_with(model_name="Qdrant/bm25")
+        assert result is mock_sparse.return_value
 
     def test_get_sparse_embedding_client_failure(self):
         """Test sparse embedding client initialization failure."""
         mock_settings = Mock(spec=Settings)
-        # Since the current implementation just returns None, skip this test
-        pytest.skip("Sparse embedding client is currently a placeholder")
+        mock_settings.sparse_embedding_model = "bad"
+
+        with patch('clients.embedding.FastEmbedSparse', side_effect=Exception("model error")):
+            with pytest.raises(EmbeddingClientError) as exc_info:
+                get_sparse_embedding_client(mock_settings)
+        assert exc_info.value.error_code == "SPARSE_EMBEDDING_INIT_FAILED"
 
 
 class TestLLMClient:
@@ -218,6 +226,7 @@ class TestVectorStore:
         mock_sparse_embeddings = Mock()
 
         with patch('clients.vectoreclient.get_qdrant_client') as mock_qdrant, \
+             patch('clients.vectoreclient.ensure_collection') as mock_ensure, \
              patch('clients.vectoreclient.QdrantVectorStore') as mock_vs:
             result = get_vector_store(
                 mock_settings,
@@ -225,6 +234,7 @@ class TestVectorStore:
                 sparse_embeddings=mock_sparse_embeddings
             )
             mock_qdrant.assert_called_once()
+            mock_ensure.assert_called_once()
             mock_vs.assert_called_once()
             assert result is not None
 
@@ -240,6 +250,7 @@ class TestVectorStore:
         mock_sparse_embeddings = Mock()
 
         with patch('clients.vectoreclient.get_qdrant_client') as mock_qdrant, \
+             patch('clients.vectoreclient.ensure_collection') as mock_ensure, \
              patch('clients.vectoreclient.QdrantVectorStore') as mock_vs:
             result = get_vector_store(
                 mock_settings,
@@ -250,6 +261,7 @@ class TestVectorStore:
                 api_key="custom_key"
             )
             mock_qdrant.assert_called_once()
+            mock_ensure.assert_called_once()
             mock_vs.assert_called_once()
 
     def test_get_vector_store_failure(self):
@@ -271,3 +283,30 @@ class TestVectorStore:
                     sparse_embeddings=mock_sparse_embeddings
                 )
             assert exc_info.value.error_code == "VECTOR_STORE_INIT_FAILED"
+
+
+class TestEnsureCollection:
+    """Runs against a real in-memory Qdrant client, so wrong API calls fail."""
+
+    def test_creates_hybrid_collection_when_missing(self):
+        from qdrant_client import QdrantClient
+
+        client = QdrantClient(":memory:")
+        config = Settings(collection_name="docs", dense_vector_size=8)
+
+        ensure_collection(client, config)
+
+        info = client.get_collection("docs")
+        assert info.config.params.vectors["dense"].size == 8
+        assert "sparse" in info.config.params.sparse_vectors
+
+    def test_is_idempotent(self):
+        from qdrant_client import QdrantClient
+
+        client = QdrantClient(":memory:")
+        config = Settings(collection_name="docs", dense_vector_size=8)
+
+        ensure_collection(client, config)
+        ensure_collection(client, config)
+
+        assert client.collection_exists("docs")

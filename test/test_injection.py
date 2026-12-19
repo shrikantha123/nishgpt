@@ -19,6 +19,7 @@ from exception.injection_exception import (
     PDFValidationError,
     InjectionError,
 )
+from settings import Settings
 
 
 # ==================================================
@@ -43,11 +44,11 @@ def pdf_file(tmp_path):
 def empty_pdf(tmp_path):
     """Create a valid PDF without pages."""
 
-    pdf_path = tmp_path / "empty.pdf"
+    from pypdf import PdfWriter  # PyMuPDF refuses to save a zero-page PDF
 
-    doc = fitz.open()
-    doc.save(pdf_path)
-    doc.close()
+    pdf_path = tmp_path / "empty.pdf"
+    with open(pdf_path, "wb") as f:
+        PdfWriter().write(f)
 
     return pdf_path
 
@@ -78,9 +79,7 @@ def injection_dependencies():
 
     record_manager = Mock()
 
-    settings = Mock()
-    settings.collection_name = "test_collection"
-    settings.max_pdf_size = 1000
+    settings = Settings(collection_name="test_collection", max_pdf_size=1000)
 
     vectorstore = Mock()
     client = Mock()
@@ -254,46 +253,101 @@ async def test_validate_pdf_method(injection_dependencies, pdf_file):
 async def test_insert_document_success(injection_dependencies, chunks):
 
     injection = injection_dependencies["injection"]
-    client = injection_dependencies["client"]
 
-    client.get_collection.return_value = True
-
-    with patch("injetion.injetion.index") as mock_index:
-
-        await injection.insert_document(chunks)
-
-        mock_index.assert_called_once()
-
-
-@pytest.mark.asyncio
-async def test_insert_document_creates_collection(
-    injection_dependencies,
-    chunks,
-):
-
-    injection = injection_dependencies["injection"]
-    client = injection_dependencies["client"]
-
-    client.get_collection.return_value = False
-
-    with patch("injetion.injetion.index") as mock_index:
+    # autospec makes the test fail if the call does not match index()'s real signature
+    with patch("injetion.injetion.ensure_collection") as mock_ensure, \
+         patch("injetion.injetion.index", autospec=True) as mock_index:
 
         await injection.insert_document(chunks)
 
-        client.create_collection.assert_called_once()
-        mock_index.assert_called_once()
+        mock_ensure.assert_called_once_with(
+            injection_dependencies["client"], injection_dependencies["settings"]
+        )
+        mock_index.assert_called_once_with(
+            chunks,
+            injection_dependencies["record_manager"],
+            injection_dependencies["vectorstore"],
+            cleanup="incremental",
+            source_id_key="source",
+        )
 
 
 @pytest.mark.asyncio
 async def test_insert_document_failure(injection_dependencies, chunks):
 
     injection = injection_dependencies["injection"]
-    client = injection_dependencies["client"]
 
-    client.get_collection.side_effect = Exception("Connection failed")
-
-    with pytest.raises(InjectionError) as exc:
-
-        await injection.insert_document(chunks)
+    with patch(
+        "injetion.injetion.ensure_collection",
+        side_effect=Exception("Connection failed"),
+    ):
+        with pytest.raises(InjectionError) as exc:
+            await injection.insert_document(chunks)
 
     assert exc.value.error_code == "DOCUMENT_INSERTION_FAILED"
+
+
+# ==================================================
+# FULL PIPELINE
+# ==================================================
+
+@pytest.mark.asyncio
+async def test_run_injetion_indexes_chunks(injection_dependencies, tmp_path):
+
+    injection = injection_dependencies["injection"]
+
+    pdf_path = tmp_path / "text.pdf"
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "NishGPT knowledge base. " * 5)
+    doc.save(pdf_path)
+    doc.close()
+
+    with patch.object(injection, "insert_document") as mock_insert:
+        count = await injection.run_injetion(pdf_path, source="kb.pdf")
+
+    mock_insert.assert_awaited_once()
+    inserted = mock_insert.call_args.args[0]
+    assert count == len(inserted) > 0
+    assert all(c.metadata["source"] == "kb.pdf" for c in inserted)
+
+
+@pytest.mark.asyncio
+async def test_run_injetion_no_content(injection_dependencies, pdf_file):
+
+    injection = injection_dependencies["injection"]
+
+    with pytest.raises(InjectionError) as exc:
+        await injection.run_injetion(pdf_file)
+
+    assert exc.value.error_code == "NO_CONTENT"
+
+
+@pytest.mark.asyncio
+async def test_validate_pdf_encrypted(encrypted_pdf):
+
+    with pytest.raises(PDFValidationError) as exc:
+        await validate_pdf(encrypted_pdf, max_size=10_000)
+
+    assert exc.value.error_code == "PDF_ENCRYPTED"
+
+
+@pytest.mark.asyncio
+async def test_validate_pdf_corrupt(tmp_path):
+
+    pdf_path = tmp_path / "corrupt.pdf"
+    pdf_path.write_bytes(b"%PDF-1.4\ngarbage")
+
+    with pytest.raises(PDFValidationError) as exc:
+        await validate_pdf(pdf_path, max_size=10_000)
+
+    assert exc.value.error_code == "INVALID_PDF"
+
+
+@pytest.mark.asyncio
+async def test_validate_pdf_missing_file(tmp_path):
+
+    with pytest.raises(PDFValidationError) as exc:
+        await validate_pdf(tmp_path / "missing.pdf", max_size=10_000)
+
+    assert exc.value.error_code == "PDF_NOT_FOUND"

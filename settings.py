@@ -1,11 +1,20 @@
-from pydantic_settings import BaseSettings
-from pydantic import Field, ConfigDict
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Main configuration settings for document processing."""
+    """Main configuration settings for document processing.
 
-    model_config = ConfigDict(env_prefix="NISHGPT_", frozen=True)
+    Values can be overridden with ``NISHGPT_<FIELD>`` environment variables
+    or a ``.env`` file.
+    """
+
+    model_config = SettingsConfigDict(
+        env_prefix="NISHGPT_",
+        env_file=".env",
+        extra="ignore",
+        frozen=True,
+    )
 
     # Chunking settings
     chunk_size: int = Field(default=700, description="Size of text chunks")
@@ -18,7 +27,8 @@ class Settings(BaseSettings):
     # Embedding settings
     google_api_key: str | None = Field(default=None, description="Google API key for embeddings")
     dense_embedding_model: str = Field(default="models/embedding-001", description="Dense embedding model name")
-    sparse_embedding_model: str = Field(default="bm25", description="Sparse embedding model name")
+    dense_vector_size: int = Field(default=768, description="Dimension of the dense embedding vectors")
+    sparse_embedding_model: str = Field(default="Qdrant/bm25", description="Sparse (fastembed) embedding model name")
 
     # LLM settings
     groq_api_key: str | None = Field(default=None, description="Groq API key for LLM")

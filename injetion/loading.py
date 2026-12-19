@@ -27,7 +27,11 @@ def load_pdf_with_pypdfloader(file_path: str) -> list[Document]:
 
 
 def extract_tables_with_fitz(file_path: str) -> list[Document]:
-    """Extract tables as Markdown LangChain Documents using fitz (PyMuPDF)."""
+    """Extract tables as Markdown LangChain Documents using fitz (PyMuPDF).
+
+    The ``page`` metadata is 0-indexed, matching PyPDFLoader, so table pages and
+    text pages can be compared directly.
+    """
     try:
         table_docs = []
 
@@ -44,7 +48,7 @@ def extract_tables_with_fitz(file_path: str) -> list[Document]:
                                 page_content=md_table,
                                 metadata={
                                     "source": file_path,
-                                    "page": page_num + 1,
+                                    "page": page_num,
                                     "content_type": "table",
                                     "table_index": table_idx,
                                 },

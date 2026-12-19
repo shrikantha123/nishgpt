@@ -1,3 +1,4 @@
+import json
 import pytest
 import sys
 import os
@@ -122,6 +123,20 @@ class TestExceptionHandlers:
 
         response = await injection_exception_handler(request, exc)
 
+        body = json.loads(response.body)
+        assert body["error"] == "CHUNK_ERROR"
+        assert body["message"] == "Chunking failed"
+        assert body["type"] == "ChunkingError"
+
+    @pytest.mark.asyncio
+    async def test_injection_handler_returns_400_for_pdf_errors(self):
+        """Subclass status (400) must win over the InjectionError base (500)."""
+        response = await injection_exception_handler(
+            Mock(spec=Request), PDFValidationError("PDF_EMPTY", "empty")
+        )
+
+        assert response.status_code == 400
+
     @pytest.mark.asyncio
     async def test_generic_exception_handler(self):
         """Test generic exception handler."""
@@ -140,6 +155,10 @@ class TestExceptionHandlers:
         request = Mock(spec=Request)
 
         response = await generic_exception_handler(request, exc)
+
+        body = json.loads(response.body)
+        assert body["error"] == "INTERNAL_SERVER_ERROR"
+        assert "Generic error" not in body["message"]  # internal details must not leak
 
 
 class TestRegisterExceptionHandlers:

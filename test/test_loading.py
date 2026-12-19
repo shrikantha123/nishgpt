@@ -1,6 +1,7 @@
 import pytest
 import sys
 import os
+from pathlib import Path
 
 # Add parent directory to path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -8,7 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from injetion.loading import load_pdf_with_pypdfloader, extract_tables_with_fitz, load_pdf_with_tables
 
 
-PDF_PATH = r"C:\Users\SRIKANTHA\Desktop\nishgpt\doc\nishmitha_knowledge_base.pdf"
+PDF_PATH = str(Path(__file__).resolve().parent.parent / "doc" / "nishmitha_knowledge_base.pdf")
 
 
 def test_load_pdf_with_pypdfloader():

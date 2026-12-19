@@ -1,7 +1,9 @@
-from pathlib import Path
 import asyncio
+from pathlib import Path
+
 import aiofiles
 import fitz
+
 from exception.injection_exception import PDFValidationError
 
 
@@ -19,16 +21,12 @@ PDF_MAGIC_BYTES = {
 
 
 async def check_pdf_size(file_path: Path, max_size: int) -> None:
-    """Check if PDF file size exceeds maximum allowed size.
-    
-    Args:
-        file_path: Path to the PDF file
-        max_size: Maximum allowed file size in bytes
-        
-    Raises:
-        PDFValidationError: If file size exceeds max_size
-    """
-    file_size = file_path.stat().st_size
+    """Raise PDFValidationError if the file is missing or larger than ``max_size`` bytes."""
+    try:
+        file_size = file_path.stat().st_size
+    except FileNotFoundError as exc:
+        raise PDFValidationError("PDF_NOT_FOUND", f"PDF file not found: {file_path.name}") from exc
+
     if file_size > max_size:
         raise PDFValidationError(
             "PDF_SIZE_EXCEEDED",
@@ -37,96 +35,56 @@ async def check_pdf_size(file_path: Path, max_size: int) -> None:
 
 
 async def check_pdf_magic_bytes(file_path: Path) -> None:
-    """Check if file has valid PDF magic bytes.
-    
-    Args:
-        file_path: Path to the PDF file
-        
-    Raises:
-        PDFValidationError: If file does not have valid PDF magic bytes
-    """
+    """Raise PDFValidationError if the file does not start with a PDF header."""
     async with aiofiles.open(file_path, "rb") as f:
         header = await f.read(8)
-    
-    valid_magic = any(header.startswith(magic) for magic in PDF_MAGIC_BYTES)
-    if not valid_magic:
+
+    if not any(header.startswith(magic) for magic in PDF_MAGIC_BYTES):
         raise PDFValidationError(
             "INVALID_PDF_MAGIC_BYTES",
             f"File does not have valid PDF magic bytes. Header: {header[:8]}"
         )
 
 
+def _inspect_pdf(file_path: Path) -> tuple[int, bool]:
+    """Return ``(page_count, is_encrypted)``; raises if the PDF cannot be opened."""
+    with fitz.open(str(file_path)) as doc:
+        return len(doc), doc.is_encrypted
+
+
 async def check_pdf_empty(file_path: Path) -> None:
-    """Check if PDF file is empty or has no pages.
-    
-    Args:
-        file_path: Path to the PDF file
-        
-    Raises:
-        PDFValidationError: If PDF is empty or has no pages
-    """
-    def _check_empty():
-        try:
-            doc = fitz.open(str(file_path))
-            page_count = len(doc)
-            doc.close()
-            return page_count == 0
-        except Exception:
-            return True
-    
-    is_empty = await asyncio.to_thread(_check_empty)
-    
-    if is_empty:
-        raise PDFValidationError(
-            "PDF_EMPTY",
-            f"PDF file is empty or has no pages: {file_path}"
-        )
+    """Raise PDFValidationError if the PDF is unreadable or has no pages."""
+    try:
+        page_count, _ = await asyncio.to_thread(_inspect_pdf, file_path)
+    except Exception as exc:
+        raise PDFValidationError("INVALID_PDF", f"PDF file could not be read: {file_path.name}") from exc
+
+    if page_count == 0:
+        raise PDFValidationError("PDF_EMPTY", f"PDF file has no pages: {file_path.name}")
 
 
 async def check_pdf_encrypted(file_path: Path) -> None:
-    """Check if PDF file is password encrypted.
-    
-    Args:
-        file_path: Path to the PDF file
-        
-    Raises:
-        PDFValidationError: If PDF is password encrypted
-    """
-    def _check_encrypted():
-        try:
-            doc = fitz.open(str(file_path))
-            is_encrypted = doc.is_encrypted
-            doc.close()
-            return is_encrypted
-        except Exception:
-            return False
-    
-    is_encrypted = await asyncio.to_thread(_check_encrypted)
-    
+    """Raise PDFValidationError if the PDF is password protected."""
+    try:
+        _, is_encrypted = await asyncio.to_thread(_inspect_pdf, file_path)
+    except Exception:
+        # Unreadable files are reported by check_pdf_empty.
+        return
+
     if is_encrypted:
         raise PDFValidationError(
             "PDF_ENCRYPTED",
-            f"PDF file is password encrypted and cannot be processed: {file_path}"
+            f"PDF file is password encrypted and cannot be processed: {file_path.name}"
         )
 
 
 async def validate_pdf(file_path: Path, max_size: int) -> None:
-    """Perform comprehensive PDF validation.
-    
-    This function runs all validation checks:
-    1. File size check
-    2. Magic bytes check
-    3. Empty file check
-    4. Encryption check
-    
-    Args:
-        file_path: Path to the PDF file
-        max_size: Maximum allowed file size in bytes
-        
+    """Run all PDF validation checks: size, magic bytes, readable/non-empty, encryption.
+
     Raises:
-        PDFValidationError: If any validation check fails
+        PDFValidationError: If any validation check fails.
     """
     await check_pdf_size(file_path, max_size)
     await check_pdf_magic_bytes(file_path)
-    await check_pdf_empty(file_path)
     await check_pdf_encrypted(file_path)
+    await check_pdf_empty(file_path)

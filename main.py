@@ -28,6 +28,7 @@ async def lifespan(app: FastAPI):
     sparse_embeddings = get_sparse_embedding_client(settings)
     record_manager = get_sql_record_manager(settings)
     qdrant_client = get_qdrant_client(settings)
+    # get_vector_store creates the collection if it does not exist yet.
     vector_store = get_vector_store(
         settings,
         dense_embeddings=dense_embeddings,
@@ -83,8 +84,8 @@ register_exception_handlers(app)
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify actual origins
-    allow_credentials=True,
+    allow_origins=["*"],  # In production, specify actual origins (and then enable credentials)
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

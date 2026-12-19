@@ -1,0 +1,23 @@
+fastapi
+uvicorn
+python-multipart
+aiofiles
+pydantic-settings
+pymupdf
+pypdf
+sqlalchemy
+greenlet
+fastembed
+qdrant-client
+langchain-core
+langchain-community
+langchain-classic
+langchain-text-splitters
+langchain-qdrant
+langchain-google-genai
+langchain-groq
+
+# test
+pytest
+pytest-asyncio
+httpx

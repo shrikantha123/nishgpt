@@ -1,6 +1,7 @@
 from functools import lru_cache
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_core.embeddings import Embeddings
+from langchain_qdrant import FastEmbedSparse
 from settings import Settings, settings
 from exception.client_exception import EmbeddingClientError
 
@@ -39,20 +40,18 @@ def get_sparse_embedding_client(
     settings_obj: Settings,
     model: str | None = None
 ):
-    """Get cached BM25 sparse embeddings client.
+    """Get cached fastembed sparse (BM25) embeddings client.
 
     Args:
-        model: The sparse embedding model name. If None, uses settings_obj.sparse_embedding_model.
-        settings_obj: Settings object. If None, uses default settings.
+        settings_obj: Settings object (falls back to the default settings if falsy).
+        model: Sparse model name. If None, uses settings_obj.sparse_embedding_model.
 
     Returns:
-        Note: Sparse embedding requires documents at initialization.
-        This function is a placeholder for sparse embedding setup.
+        FastEmbedSparse instance usable for Qdrant hybrid search.
     """
     try:
-        # Sparse embedding requires documents, so this is a placeholder
-        # In practice, you would create the retriever with documents
-        return None
+        _settings = settings_obj or settings
+        return FastEmbedSparse(model_name=model or _settings.sparse_embedding_model)
     except Exception as e:
         raise EmbeddingClientError(
             error_code="SPARSE_EMBEDDING_INIT_FAILED",
