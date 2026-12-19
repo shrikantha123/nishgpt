@@ -76,7 +76,9 @@ class Injetion:
             InjectionError: If insertion fails.
         """
         try:
-            await asyncio.to_thread(ensure_collection, self.client, self.settings)
+            # Single quick call: fine to run directly on the event loop.
+            ensure_collection(self.client, self.settings)
+            # Embedding + DB writes are slow and blocking, so keep them off the loop.
             await asyncio.to_thread(
                 partial(
                     index,
