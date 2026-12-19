@@ -1,13 +1,16 @@
 import asyncio
 import logging
+import uuid
 from functools import partial
 from pathlib import Path
 
+import aiofiles
+from fastapi import UploadFile
 from langchain_core.documents import Document
 from langchain_core.indexing import index
 
 from clients.vectoreclient import ensure_collection
-from exception.injection_exception import InjectionError
+from exception.injection_exception import InjectionError, PDFValidationError
 from injetion.chunking import chunk_documents
 from injetion.cleaning import run_cleaning_pipeline
 from injetion.loading import load_pdf_with_tables
@@ -15,15 +18,79 @@ from injetion.validation import validate_pdf
 
 logger = logging.getLogger(__name__)
 
+READ_CHUNK_SIZE = 1024 * 1024  # 1 MB
+
 
 class Injetion:
-    """Ingestion pipeline: validate -> load -> clean -> chunk -> index into the vector store."""
+    """Injection service: handles uploaded files and the ingestion pipeline.
+
+    Upload side: extension/size checks -> save -> PDF validation -> temp-file cleanup.
+    Pipeline: validate -> load -> clean -> chunk -> index into the vector store.
+    """
 
     def __init__(self, record_manager, settings, vectorestore, client):
         self.record_manager = record_manager
         self.settings = settings
         self.vectorestore = vectorestore
         self.client = client
+
+    async def save_upload(self, file: UploadFile) -> Path:
+        """Check, save and validate an uploaded PDF; return the saved temp path.
+
+        The file is deleted again if anything fails, so callers only ever receive
+        a path to a valid PDF.
+
+        Raises:
+            PDFValidationError: Wrong extension, file too large, or invalid PDF.
+            InjectionError: The file could not be written to disk.
+        """
+        filename = file.filename or ""
+        if not filename.lower().endswith(".pdf"):
+            raise PDFValidationError("INVALID_FILE_EXTENSION", "Only .pdf files are supported")
+
+        upload_dir = Path(self.settings.upload_dir)
+        file_path = upload_dir / f"{uuid.uuid4()}.pdf"
+
+        try:
+            upload_dir.mkdir(parents=True, exist_ok=True)
+            await self._write_upload(file, file_path)
+            await self.validate_pdf(file_path)
+        except OSError as exc:
+            file_path.unlink(missing_ok=True)
+            logger.exception("Failed to save upload %s", filename)
+            raise InjectionError(
+                error_code="FILE_SAVE_FAILED",
+                details="Failed to save uploaded file"
+            ) from exc
+        except BaseException:
+            file_path.unlink(missing_ok=True)
+            raise
+
+        return file_path
+
+    async def ingest_upload(self, file_path: Path, source: str) -> None:
+        """Background task: ingest a saved upload, then always delete the temp file."""
+        try:
+            await self.run_injetion(file_path, source=source)
+        except Exception:
+            logger.exception("Ingestion failed for %s", source)
+        finally:
+            file_path.unlink(missing_ok=True)
+
+    async def _write_upload(self, file: UploadFile, file_path: Path) -> None:
+        """Stream the upload to disk, enforcing the size limit while writing."""
+        max_size = self.settings.max_pdf_size
+        written = 0
+
+        async with aiofiles.open(file_path, "wb") as buffer:
+            while chunk := await file.read(READ_CHUNK_SIZE):
+                written += len(chunk)
+                if written > max_size:
+                    raise PDFValidationError(
+                        "PDF_SIZE_EXCEEDED",
+                        f"PDF file size exceeds maximum allowed size ({max_size} bytes)"
+                    )
+                await buffer.write(chunk)
 
     async def run_injetion(self, doc: Path, source: str | None = None) -> int:
         """Ingest a PDF end to end.
@@ -76,7 +143,9 @@ class Injetion:
             InjectionError: If insertion fails.
         """
         try:
-            await asyncio.to_thread(ensure_collection, self.client, self.settings)
+            # Single quick call: fine to run directly on the event loop.
+            ensure_collection(self.client, self.settings)
+            # Embedding + DB writes are slow and blocking, so keep them off the loop.
             await asyncio.to_thread(
                 partial(
                     index,

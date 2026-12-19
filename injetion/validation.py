@@ -1,4 +1,3 @@
-import asyncio
 from pathlib import Path
 
 import aiofiles
@@ -47,7 +46,11 @@ async def check_pdf_magic_bytes(file_path: Path) -> None:
 
 
 def _inspect_pdf(file_path: Path) -> tuple[int, bool]:
-    """Return ``(page_count, is_encrypted)``; raises if the PDF cannot be opened."""
+    """Return ``(page_count, is_encrypted)``; raises if the PDF cannot be opened.
+
+    Opening a PDF only reads its header and page tree, so it is quick and runs
+    directly on the event loop.
+    """
     with fitz.open(str(file_path)) as doc:
         return len(doc), doc.is_encrypted
 
@@ -55,7 +58,7 @@ def _inspect_pdf(file_path: Path) -> tuple[int, bool]:
 async def check_pdf_empty(file_path: Path) -> None:
     """Raise PDFValidationError if the PDF is unreadable or has no pages."""
     try:
-        page_count, _ = await asyncio.to_thread(_inspect_pdf, file_path)
+        page_count, _ = _inspect_pdf(file_path)
     except Exception as exc:
         raise PDFValidationError("INVALID_PDF", f"PDF file could not be read: {file_path.name}") from exc
 
@@ -66,7 +69,7 @@ async def check_pdf_empty(file_path: Path) -> None:
 async def check_pdf_encrypted(file_path: Path) -> None:
     """Raise PDFValidationError if the PDF is password protected."""
     try:
-        _, is_encrypted = await asyncio.to_thread(_inspect_pdf, file_path)
+        _, is_encrypted = _inspect_pdf(file_path)
     except Exception:
         # Unreadable files are reported by check_pdf_empty.
         return

@@ -74,12 +74,16 @@ def encrypted_pdf(tmp_path):
 
 
 @pytest.fixture
-def injection_dependencies():
+def injection_dependencies(tmp_path):
     """Create mocked dependencies and injection instance."""
 
     record_manager = Mock()
 
-    settings = Settings(collection_name="test_collection", max_pdf_size=1000)
+    settings = Settings(
+        collection_name="test_collection",
+        max_pdf_size=1000,
+        upload_dir=str(tmp_path / "uploads"),
+    )
 
     vectorstore = Mock()
     client = Mock()
@@ -351,3 +355,104 @@ async def test_validate_pdf_missing_file(tmp_path):
         await validate_pdf(tmp_path / "missing.pdf", max_size=10_000)
 
     assert exc.value.error_code == "PDF_NOT_FOUND"
+
+
+# ==================================================
+# UPLOAD HANDLING
+# ==================================================
+
+def make_upload(content: bytes, filename: str = "doc.pdf"):
+    import io
+    from fastapi import UploadFile
+
+    return UploadFile(file=io.BytesIO(content), filename=filename)
+
+
+def saved_files(injection):
+    return list(Path(injection.settings.upload_dir).glob("*.pdf"))
+
+
+@pytest.mark.asyncio
+async def test_save_upload_success(injection_dependencies, pdf_file):
+
+    injection = injection_dependencies["injection"]
+
+    path = await injection.save_upload(make_upload(pdf_file.read_bytes()))
+
+    assert path.exists()
+    assert path.suffix == ".pdf"
+    assert path.parent == Path(injection.settings.upload_dir)
+
+
+@pytest.mark.asyncio
+async def test_save_upload_rejects_wrong_extension(injection_dependencies, pdf_file):
+
+    injection = injection_dependencies["injection"]
+
+    with pytest.raises(PDFValidationError) as exc:
+        await injection.save_upload(make_upload(pdf_file.read_bytes(), "notes.txt"))
+
+    assert exc.value.error_code == "INVALID_FILE_EXTENSION"
+    assert saved_files(injection) == []
+
+
+@pytest.mark.asyncio
+async def test_save_upload_rejects_oversized_file_and_cleans_up(injection_dependencies):
+
+    injection = injection_dependencies["injection"]  # max_pdf_size = 1000
+
+    with pytest.raises(PDFValidationError) as exc:
+        await injection.save_upload(make_upload(b"%PDF-1.4" + b"x" * 2000))
+
+    assert exc.value.error_code == "PDF_SIZE_EXCEEDED"
+    assert saved_files(injection) == []
+
+
+@pytest.mark.asyncio
+async def test_save_upload_invalid_pdf_is_deleted(injection_dependencies):
+
+    injection = injection_dependencies["injection"]
+
+    with pytest.raises(PDFValidationError) as exc:
+        await injection.save_upload(make_upload(b"NOT_A_PDF"))
+
+    assert exc.value.error_code == "INVALID_PDF_MAGIC_BYTES"
+    assert saved_files(injection) == []
+
+
+@pytest.mark.asyncio
+async def test_save_upload_disk_failure(injection_dependencies, pdf_file):
+
+    injection = injection_dependencies["injection"]
+
+    with patch("injetion.injetion.aiofiles.open", side_effect=IOError("disk full")):
+        with pytest.raises(InjectionError) as exc:
+            await injection.save_upload(make_upload(pdf_file.read_bytes()))
+
+    assert exc.value.error_code == "FILE_SAVE_FAILED"
+    assert saved_files(injection) == []
+
+
+@pytest.mark.asyncio
+async def test_ingest_upload_runs_pipeline_and_deletes_file(injection_dependencies, pdf_file):
+
+    injection = injection_dependencies["injection"]
+    path = await injection.save_upload(make_upload(pdf_file.read_bytes()))
+
+    with patch.object(injection, "run_injetion") as mock_run:
+        await injection.ingest_upload(path, "doc.pdf")
+
+    mock_run.assert_awaited_once_with(path, source="doc.pdf")
+    assert not path.exists()
+
+
+@pytest.mark.asyncio
+async def test_ingest_upload_deletes_file_when_ingestion_fails(injection_dependencies, pdf_file):
+
+    injection = injection_dependencies["injection"]
+    path = await injection.save_upload(make_upload(pdf_file.read_bytes()))
+
+    with patch.object(injection, "run_injetion", side_effect=InjectionError("X", "boom")):
+        await injection.ingest_upload(path, "doc.pdf")  # error is logged, not raised
+
+    assert not path.exists()
