@@ -1,12 +1,15 @@
 from injetion.chunking import chunk_structured_text, prepare_table_documents, filter_table_pages, chunk_documents
 from injetion.loading import load_pdf_with_pypdfloader, load_pdf_with_tables
-from settings import settings
+from settings import Settings, settings
 import pytest
+from pathlib import Path
+
+PDF_PATH = str(Path(__file__).resolve().parent.parent / "doc" / "nishmitha_knowledge_base.pdf")
 
 
 def test_extract_text():
     """Test text extraction from PDF."""
-    documents = load_pdf_with_pypdfloader("doc/nishmitha_knowledge_base.pdf")
+    documents = load_pdf_with_pypdfloader(PDF_PATH)
 
     assert len(documents) > 0, "Documents should be loaded"
     assert all(len(doc.page_content) > 0 for doc in documents), "All documents should have content"
@@ -18,7 +21,7 @@ def test_extract_text():
 def test_extract_tables():
     """Test table extraction from PDF."""
     from injetion.loading import extract_tables_with_fitz
-    table_docs = extract_tables_with_fitz("doc/nishmitha_knowledge_base.pdf")
+    table_docs = extract_tables_with_fitz(PDF_PATH)
 
     assert len(table_docs) > 0, "Tables should be extracted"
     assert all(len(doc.page_content) > 0 for doc in table_docs), "All tables should have content"
@@ -31,7 +34,7 @@ def test_extract_tables():
 
 def test_filter_table_pages():
     """Test filtering out pages that contain tables."""
-    text_docs, table_docs = load_pdf_with_tables("doc/nishmitha_knowledge_base.pdf")
+    text_docs, table_docs = load_pdf_with_tables(PDF_PATH)
 
     filtered_text_docs = filter_table_pages(text_docs, table_docs)
 
@@ -49,7 +52,7 @@ def test_filter_table_pages():
 
 def test_chunk_structured_text():
     """Test chunking of structured text with Q&A splitter."""
-    documents = load_pdf_with_pypdfloader("doc/nishmitha_knowledge_base.pdf")
+    documents = load_pdf_with_pypdfloader(PDF_PATH)
     chunks = chunk_structured_text(documents, settings)
 
     assert len(chunks) > 0, "Chunks should be generated"
@@ -69,7 +72,7 @@ def test_chunk_structured_text():
 def test_prepare_table_documents():
     """Test table document preparation (keeps tables whole)."""
     from injetion.loading import extract_tables_with_fitz
-    table_docs = extract_tables_with_fitz("doc/nishmitha_knowledge_base.pdf")
+    table_docs = extract_tables_with_fitz(PDF_PATH)
     prepared_tables = prepare_table_documents(table_docs)
 
     assert len(prepared_tables) == len(table_docs), "Table count should match"
@@ -81,7 +84,7 @@ def test_prepare_table_documents():
 
 def test_chunk_documents_all():
     """Test complete chunking pipeline: load, filter, chunk text & tables, combine."""
-    text_docs, table_docs = load_pdf_with_tables("doc/nishmitha_knowledge_base.pdf")
+    text_docs, table_docs = load_pdf_with_tables(PDF_PATH)
     all_chunks = chunk_documents(text_docs, table_docs, settings)
 
     assert len(all_chunks) > 0, "Chunks should be generated"
@@ -111,3 +114,33 @@ def test_chunk_documents_all():
         print(f"Chunk {num+1} ({chunk.metadata.get('type')}):")
         print(chunk.page_content)
         print("=" * 50)
+
+def test_table_pages_match_text_pages_zero_indexed():
+    """Table and text pages must use the same indexing so the right pages are filtered."""
+    text_docs, table_docs = load_pdf_with_tables(PDF_PATH)
+    kept = filter_table_pages(text_docs, table_docs)
+
+    table_pages = {d.metadata["page"] for d in table_docs}
+    removed = {d.metadata["page"] for d in text_docs} - {d.metadata["page"] for d in kept}
+
+    assert removed == table_pages
+
+
+def test_chunk_ids_are_stable_across_runs():
+    """Same PDF -> same chunks and metadata, so the record manager can dedupe."""
+    first = chunk_documents(*load_pdf_with_tables(PDF_PATH), settings)
+    second = chunk_documents(*load_pdf_with_tables(PDF_PATH), settings)
+
+    assert [c.metadata for c in first] == [c.metadata for c in second]
+
+
+def test_numbered_items_are_split_on_regex_separator():
+    from langchain_core.documents import Document
+
+    text = "A" * 30 + "\n1. " + "B" * 30
+    chunks = chunk_structured_text(
+        [Document(page_content=text, metadata={"source": "s", "page": 0})],
+        Settings(chunk_size=40, chunk_overlap=0),
+    )
+
+    assert [c.page_content for c in chunks] == ["A" * 30, "1. " + "B" * 30]

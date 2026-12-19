@@ -1,5 +1,9 @@
+import logging
+
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger(__name__)
 
 from exception.client_exception import (
     ClientInitializationError,
@@ -43,9 +47,10 @@ def get_exception_status_code(exception: Exception) -> int:
     Returns:
         HTTP status code
     """
-    for exc_type, status_code in EXCEPTION_STATUS_CODES.items():
-        if isinstance(exception, exc_type):
-            return status_code
+    # Walk the MRO so the most specific class wins (PDFLoaderError before InjectionError).
+    for exc_type in type(exception).__mro__:
+        if exc_type in EXCEPTION_STATUS_CODES:
+            return EXCEPTION_STATUS_CODES[exc_type]
     return status.HTTP_500_INTERNAL_SERVER_ERROR
 
 
@@ -75,12 +80,13 @@ async def injection_exception_handler(request: Request, exc: InjectionError):
 
 
 async def generic_exception_handler(request: Request, exc: Exception):
-    """Handle generic uncaught exceptions."""
+    """Handle generic uncaught exceptions without leaking internal details."""
+    logger.exception("Unhandled exception", exc_info=exc)
     return JSONResponse(
         status_code=get_exception_status_code(exc),
         content={
             "error": "INTERNAL_SERVER_ERROR",
-            "message": str(exc),
+            "message": "An unexpected error occurred.",
             "type": exc.__class__.__name__
         }
     )

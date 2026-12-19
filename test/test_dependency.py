@@ -37,7 +37,8 @@ class TestInjectionService:
     @pytest.mark.asyncio
     async def test_get_injetion_with_custom_injection_instance(self):
         """Test getting custom injection instance."""
-        custom_injection = Mock(name="CustomInjection")
+        custom_injection = Mock()
+        custom_injection.name = "CustomInjection"
         mock_request = Mock(spec=Request)
         mock_request.state.injetion = custom_injection
 

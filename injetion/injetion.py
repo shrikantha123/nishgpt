@@ -1,72 +1,92 @@
+import asyncio
+import logging
+from functools import partial
 from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+from langchain_core.documents import Document
+from langchain_core.indexing import index
 
+from clients.vectoreclient import ensure_collection
+from exception.injection_exception import InjectionError
 from injetion.chunking import chunk_documents
+from injetion.cleaning import run_cleaning_pipeline
 from injetion.loading import load_pdf_with_tables
 from injetion.validation import validate_pdf
-from langchain_core.documents import Document
-try:
-    from langchain.indexes import index
-except ImportError:
-    try:
-        from langchain_classic.indexes import index
-    except ImportError:
-        index = None
-from exception.injection_exception import InjectionError
+
+logger = logging.getLogger(__name__)
+
 
 class Injetion:
+    """Ingestion pipeline: validate -> load -> clean -> chunk -> index into the vector store."""
+
     def __init__(self, record_manager, settings, vectorestore, client):
         self.record_manager = record_manager
         self.settings = settings
         self.vectorestore = vectorestore
         self.client = client
-    
-    async def run_injetion(self, doc: Path):
-        await self.validate_pdf(doc)
-        text_docs, table_docs = load_pdf_with_tables(str(doc))
-        chunk_doc = chunk_documents(text_docs, table_docs)
-        
 
-
-    async def validate_pdf(self, doc: Path):
-        await validate_pdf(doc, self.settings.max_pdf_size)
-    
-
-    async def insert_document(self, chunks: list[Document]):
-        """Insert documents into vector store with incremental indexing.
+    async def run_injetion(self, doc: Path, source: str | None = None) -> int:
+        """Ingest a PDF end to end.
 
         Args:
-            docs: List of documents to insert
+            doc: Path to the PDF on disk.
+            source: Stable name stored as the ``source`` metadata (e.g. the original
+                file name). The record manager uses it to replace older versions of
+                the same document. Defaults to the file name.
+
+        Returns:
+            Number of chunks indexed.
 
         Raises:
-            InjectionError: If injection fails unexpectedly
+            PDFValidationError: If the PDF is invalid.
+            InjectionError: If the PDF has no usable content or indexing fails.
         """
-        if index is None:
+        await self.validate_pdf(doc)
+        chunks = await asyncio.to_thread(self._build_chunks, doc, source or doc.name)
+        if not chunks:
             raise InjectionError(
-                error_code="INDEX_NOT_AVAILABLE",
-                details="langchain.indexes.index is not available in current version"
+                error_code="NO_CONTENT",
+                details="No usable text or tables were found in the PDF"
             )
+
+        await self.insert_document(chunks)
+        logger.info("Indexed %d chunks from %s", len(chunks), source or doc.name)
+        return len(chunks)
+
+    async def validate_pdf(self, doc: Path) -> None:
+        await validate_pdf(doc, self.settings.max_pdf_size)
+
+    def _build_chunks(self, doc: Path, source: str) -> list[Document]:
+        """Blocking CPU/IO work: load, clean text, and chunk text + tables."""
+        text_docs, table_docs = load_pdf_with_tables(str(doc))
+        for item in (*text_docs, *table_docs):
+            item.metadata["source"] = source
+
+        # Only text is cleaned; whitespace normalisation would flatten Markdown tables.
+        cleaned_text_docs = run_cleaning_pipeline(text_docs, config=self.settings)
+        return chunk_documents(cleaned_text_docs, table_docs, self.settings)
+
+    async def insert_document(self, chunks: list[Document]) -> None:
+        """Insert chunks into the vector store with incremental indexing.
+
+        Args:
+            chunks: Documents to insert; each must carry a ``source`` metadata field.
+
+        Raises:
+            InjectionError: If insertion fails.
+        """
         try:
-            # Check if collection exists
-            collection_name = self.settings.collection_name
-            if not self.client.get_collection(name=collection_name):
-                # Collection doesn't exist, create it
-                self.client.create_collection(
-                    name=collection_name,
-                    metadata={"hnsw:space": "cosine"}
+            await asyncio.to_thread(ensure_collection, self.client, self.settings)
+            await asyncio.to_thread(
+                partial(
+                    index,
+                    chunks,
+                    self.record_manager,
+                    self.vectorestore,
+                    cleanup="incremental",
+                    source_id_key="source",
                 )
-
-            # Use langchain index for incremental indexing
-            index(
-                docs=chunks,
-                record_manager=self.record_manager,
-                vector_store=self.vectorestore,
-                cleanup="incremental",
-                source_id="source"
             )
-
         except InjectionError:
             raise
         except Exception as exc:
@@ -74,9 +94,3 @@ class Injetion:
                 error_code="DOCUMENT_INSERTION_FAILED",
                 details=f"Failed to insert document: {exc}"
             ) from exc
-
-
-
-    
-
-    

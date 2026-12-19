@@ -1,6 +1,4 @@
 import uuid
-import re
-from datetime import datetime, timezone
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
@@ -9,6 +7,16 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from settings import Settings, settings
+
+
+# Regex separators, tried in order: numbered items (Q&A), paragraphs, lines, sentences, words.
+TEXT_SEPARATORS = [r"\n\d+\.\s+", r"\n\n", r"\n", r"\. ", r" ", ""]
+
+
+def _stable_chunk_id(metadata: dict, text: str) -> str:
+    """Deterministic chunk id from source, page and content (same input -> same id)."""
+    key = f"{metadata.get('source')}|{metadata.get('page')}|{text}"
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, key))
 
 
 def enrich_metadata(
@@ -38,15 +46,17 @@ def chunk_structured_text(
     documents: list[Document],
     config: Settings = None
 ) -> list[Document]:
+    """Split text documents into enriched chunks.
+
+    Uses RecursiveCharacterTextSplitter with numbered-item (Q&A) aware separators.
+    Attaches type, chunk_id, chunk_index, char_count and word_count. Metadata is
+    deterministic so re-ingesting the same file produces identical record hashes.
+    """
     if config is None:
         config = settings
     chunk_size = config.chunk_size
     chunk_overlap = config.chunk_overlap
-    """
-    Text chunking with enriched metadata using RecursiveCharacterTextSplitter.
-    Applies RecursiveCharacterTextSplitter to documents exceeding chunk_size.
-    Attaches content_type, chunk_id, chunk_index, char_count, word_count, and created_at.
-    """
+
     if chunk_size <= chunk_overlap:
         raise ChunkingError(
             reason="chunk_size must be strictly greater than chunk_overlap.",
@@ -61,11 +71,12 @@ def chunk_structured_text(
         recursive_splitter = RecursiveCharacterTextSplitter(
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
-            separators=[r"\n\d+\.\s+", "\n\n", "\n", ". ", " ", ""],
+            separators=TEXT_SEPARATORS,
+            is_separator_regex=True,
+            keep_separator="start",
         )
 
         raw_chunks = recursive_splitter.split_documents(documents)
-        created_at = datetime.now(timezone.utc).isoformat()
 
         enriched_chunks = []
         for idx, chunk in enumerate(raw_chunks):
@@ -75,13 +86,12 @@ def chunk_structured_text(
 
             enriched_chunks.append(
                 enrich_metadata(
-                    Document(page_content=text, metadata=chunk.metadata),
+                    Document(page_content=text, metadata=dict(chunk.metadata)),
                     "text",
-                    chunk_id=str(uuid.uuid4()),
+                    chunk_id=_stable_chunk_id(chunk.metadata, text),
                     chunk_index=idx,
                     char_count=len(text),
                     word_count=len(text.split()),
-                    created_at=created_at
                 )
             )
 
@@ -154,7 +164,6 @@ def prepare_table_documents(documents: list[Document]) -> list[Document]:
         return []
 
     try:
-        created_at = datetime.now(timezone.utc).isoformat()
         enriched_tables = []
 
         for idx, doc in enumerate(documents):
@@ -168,14 +177,13 @@ def prepare_table_documents(documents: list[Document]) -> list[Document]:
 
             enriched_tables.append(
                 enrich_metadata(
-                    Document(page_content=table_text, metadata=doc.metadata),
+                    Document(page_content=table_text, metadata=dict(doc.metadata)),
                     "table",
-                    chunk_id=str(uuid.uuid4()),
+                    chunk_id=_stable_chunk_id(doc.metadata, table_text),
                     chunk_index=idx,
                     char_count=len(table_text),
                     word_count=len(table_text.split()),
                     row_count=row_count,
-                    created_at=created_at
                 )
             )
 
