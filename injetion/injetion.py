@@ -14,6 +14,8 @@ from exception.injection_exception import InjectionError, PDFValidationError
 from injetion.chunking import chunk_documents
 from injetion.cleaning import run_cleaning_pipeline
 from injetion.loading import load_pdf_with_tables
+from injetion.job_store import JobStore
+from schema.injetion import ChunkingResult, IndexingResult, IngestionResult, JobStage
 from injetion.validation import validate_pdf
 
 logger = logging.getLogger(__name__)
@@ -33,6 +35,7 @@ class Injetion:
         self.settings = settings
         self.vectorestore = vectorestore
         self.client = client
+        self.jobs = JobStore()
 
     async def save_upload(self, file: UploadFile) -> Path:
         """Check, save and validate an uploaded PDF; return the saved temp path.
@@ -66,14 +69,20 @@ class Injetion:
             file_path.unlink(missing_ok=True)
             raise
 
+        self.jobs.register(file_path.stem, filename)
         return file_path
 
     async def ingest_upload(self, file_path: Path, source: str) -> None:
         """Background task: ingest a saved upload, then always delete the temp file."""
         try:
             await self.run_injetion(file_path, source=source)
-        except Exception:
+        except Exception as exc:
             logger.exception("Ingestion failed for %s", source)
+            self.jobs.fail(
+                file_path.stem,
+                str(getattr(exc, "details", None) or exc),
+                getattr(exc, "error_code", None),
+            )
         finally:
             file_path.unlink(missing_ok=True)
 
@@ -108,7 +117,10 @@ class Injetion:
             PDFValidationError: If the PDF is invalid.
             InjectionError: If the PDF has no usable content or indexing fails.
         """
+        job_id = doc.stem
+        self.jobs.set_stage(job_id, JobStage.VALIDATING)
         await self.validate_pdf(doc)
+        self.jobs.set_stage(job_id, JobStage.CHUNKING)
         chunks = await asyncio.to_thread(self._build_chunks, doc, source or doc.name)
         if not chunks:
             raise InjectionError(
@@ -116,7 +128,17 @@ class Injetion:
                 details="No usable text or tables were found in the PDF"
             )
 
-        await self.insert_document(chunks)
+        self.jobs.set_stage(job_id, JobStage.INDEXING)
+        index_result = await self.insert_document(chunks)
+        self.jobs.complete(
+            job_id,
+            IngestionResult(
+                chunking=ChunkingResult.from_chunks(chunks),
+                indexing=IndexingResult.from_index(
+                    index_result if isinstance(index_result, dict) else None
+                ),
+            ),
+        )
         logger.info("Indexed %d chunks from %s", len(chunks), source or doc.name)
         return len(chunks)
 
@@ -133,7 +155,7 @@ class Injetion:
         cleaned_text_docs = run_cleaning_pipeline(text_docs, config=self.settings)
         return chunk_documents(cleaned_text_docs, table_docs, self.settings)
 
-    async def insert_document(self, chunks: list[Document]) -> None:
+    async def insert_document(self, chunks: list[Document]) -> dict | None:
         """Insert chunks into the vector store with incremental indexing.
 
         Args:
@@ -146,7 +168,7 @@ class Injetion:
             # Single quick call: fine to run directly on the event loop.
             ensure_collection(self.client, self.settings)
             # Embedding + DB writes are slow and blocking, so keep them off the loop.
-            await asyncio.to_thread(
+            return await asyncio.to_thread(
                 partial(
                     index,
                     chunks,
