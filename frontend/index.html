@@ -201,7 +201,8 @@
 /* ==========================================================================
    Config
    ========================================================================== */
-const API = "http://localhost:8000/api/v1";
+// Same origin when the backend serves this page at /app, otherwise call the backend directly.
+const API = location.pathname === "/app" ? "/api/v1" : "http://localhost:8000/api/v1";
 const MAX_BYTES = 50 * 1024 * 1024;
 
 /* ==========================================================================

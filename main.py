@@ -10,6 +10,7 @@ from clients.embedding import get_dense_embedding_client, get_sparse_embedding_c
 from clients.sql_recordmanger import get_sql_record_manager
 from clients.vectoreclient import get_qdrant_client, get_vector_store
 from router.injetion import router as injection_router
+from router.frontend import router as frontend_router
 from exception.exception_handler import register_exception_handlers
 
 
@@ -92,6 +93,7 @@ app.add_middleware(
 
 # Register routers
 app.include_router(injection_router, prefix="/api/v1")
+app.include_router(frontend_router)
 
 
 @app.get("/")
