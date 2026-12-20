@@ -15,7 +15,7 @@ from injetion.chunking import chunk_documents
 from injetion.cleaning import run_cleaning_pipeline
 from injetion.loading import load_pdf_with_tables
 from injetion.job_store import JobStore
-from schema.injetion import ChunkingResult, IndexingResult, IngestionResult, JobStage
+from schema.injetion import ChunkingResult, IndexingResult, IngestionResult
 from injetion.validation import validate_pdf
 
 logger = logging.getLogger(__name__)
@@ -118,9 +118,7 @@ class Injetion:
             InjectionError: If the PDF has no usable content or indexing fails.
         """
         job_id = doc.stem
-        self.jobs.set_stage(job_id, JobStage.VALIDATING)
         await self.validate_pdf(doc)
-        self.jobs.set_stage(job_id, JobStage.CHUNKING)
         chunks = await asyncio.to_thread(self._build_chunks, doc, source or doc.name)
         if not chunks:
             raise InjectionError(
@@ -128,7 +126,6 @@ class Injetion:
                 details="No usable text or tables were found in the PDF"
             )
 
-        self.jobs.set_stage(job_id, JobStage.INDEXING)
         index_result = await self.insert_document(chunks)
         self.jobs.complete(
             job_id,

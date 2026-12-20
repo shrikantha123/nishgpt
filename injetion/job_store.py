@@ -1,20 +1,14 @@
 """In-memory job tracking.
 
-This is the single place that knows how an ingestion job progresses. A transport
-(polling endpoint, WebSocket, SSE) only has to read ``JobStore.get(file_id)`` and
-send ``job.to_dict()``; nothing in the pipeline needs to change.
+A job is registered when an upload is accepted and later completed or failed.
+Any transport (polling endpoint, WebSocket, SSE) only has to read
+``JobStore.get(file_id)`` and send ``job.to_dict()``.
 """
 from __future__ import annotations
 
 from collections import OrderedDict
 
-from schema.injetion import (
-    STAGE_PROGRESS,
-    IngestionJob,
-    IngestionResult,
-    JobStage,
-    JobStatus,
-)
+from schema.injetion import IngestionJob, IngestionResult, JobStatus
 from schema.injetion.job import utc_now
 
 
@@ -35,19 +29,10 @@ class JobStore:
     def get(self, file_id: str) -> IngestionJob | None:
         return self._jobs.get(file_id)
 
-    def set_stage(self, file_id: str, stage: JobStage) -> None:
-        job = self.get(file_id)
-        if job:
-            job.status = JobStatus.PROCESSING
-            job.stage = stage
-            job.progress = STAGE_PROGRESS[stage]
-
     def complete(self, file_id: str, result: IngestionResult) -> None:
         job = self.get(file_id)
         if job:
             job.status = JobStatus.COMPLETED
-            job.stage = JobStage.DONE
-            job.progress = 100
             job.result = result
             job.finished_at = utc_now()
 

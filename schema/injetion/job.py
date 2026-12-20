@@ -10,28 +10,9 @@ from schema.injetion.result import IngestionResult
 
 
 class JobStatus(str, Enum):
-    QUEUED = "queued"
     PROCESSING = "processing"
     COMPLETED = "completed"
     FAILED = "failed"
-
-
-class JobStage(str, Enum):
-    QUEUED = "queued"
-    VALIDATING = "validating"
-    CHUNKING = "chunking"
-    INDEXING = "indexing"
-    DONE = "done"
-
-
-# Overall progress (0-100) reported when a stage starts.
-STAGE_PROGRESS: dict[JobStage, int] = {
-    JobStage.QUEUED: 0,
-    JobStage.VALIDATING: 10,
-    JobStage.CHUNKING: 35,
-    JobStage.INDEXING: 70,
-    JobStage.DONE: 100,
-}
 
 
 def utc_now() -> str:
@@ -42,9 +23,7 @@ def utc_now() -> str:
 class IngestionJob:
     file_id: str
     filename: str
-    status: JobStatus = JobStatus.QUEUED
-    stage: JobStage = JobStage.QUEUED
-    progress: int = 0
+    status: JobStatus = JobStatus.PROCESSING
     result: IngestionResult | None = None
     error: str | None = None
     error_code: str | None = None
@@ -54,5 +33,4 @@ class IngestionJob:
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["status"] = self.status.value
-        data["stage"] = self.stage.value
         return data

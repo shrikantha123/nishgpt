@@ -97,8 +97,6 @@
   .fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--red), var(--red-soft)); box-shadow: 0 0 14px rgba(225,29,46,.8); position: relative; overflow: hidden; transition: width .6s ease; }
   .fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.65) 50%, transparent 70%); transform: translateX(-100%); animation: sheen 1.5s ease-in-out infinite; }
   #progress.idle .fill::after, #progress.done .fill::after, #progress.failed .fill::after { display: none; }
-  .badge { display: inline-block; margin-top: 9px; font-size: .7rem; padding: 3px 9px; border-radius: 99px; border: 1px solid rgba(255,77,94,.5); color: var(--red-soft); background: rgba(225,29,46,.12); }
-  .badge[hidden] { display: none; }
 
   .steps { position: relative; list-style: none; padding: 0; margin-top: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .steps li { padding: 8px 10px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255,255,255,.04); font-size: .8rem; color: var(--muted); display: flex; align-items: center; gap: 8px; transition: border-color .35s, background .35s, color .35s, transform .35s; }
@@ -180,7 +178,6 @@
             <b id="stageLabel">Waiting for a file</b>
             <p id="stageHint">Choose a PDF to begin</p>
             <div class="track"><div class="fill" id="fill"></div></div>
-            <span class="badge" id="demoBadge" hidden>Demo progress</span>
           </div>
         </div>
         <ul class="steps" id="steps"></ul>
@@ -192,112 +189,34 @@
 </main>
 
 <script>
-/* ==========================================================================
-   Config
-   ========================================================================== */
-// Same origin when the backend serves this page at /app, otherwise call the backend directly.
 const API = location.pathname === "/app" ? "/api/v1" : "http://localhost:8000/api/v1";
 const MAX_BYTES = 50 * 1024 * 1024;
+const UPLOAD_SHARE = 20;   // the real file upload fills 0-20% of the bar
+const POLL_MS = 1000;
 
-/* ==========================================================================
-   Progress sources
-   A source is an object with one method:
-
-       track(ctx, onUpdate) -> Promise<job>
-
-   It calls onUpdate(job) as things change and resolves with the final job
-   (rejects with an Error that may carry err.job). A job has the same shape the
-   backend's IngestionJob.to_dict() returns:
-
-       { stage, status, progress (0-100), filename,
-         result: { chunking: {...}, indexing: {...} }, error, error_code }
-
-   To go live, add a polling / websocket / sse entry below and set
-   ACTIVE_SOURCE. Nothing else in this file has to change.
-   ========================================================================== */
-const wait = ms => new Promise(r => setTimeout(r, ms));
-
-const progressSources = {
-  // Simulated timeline. Replace with real transports later.
-  dummy: {
-    isDemo: true,
-    async track(ctx, onUpdate) {
-      const plan = [
-        { stage: "validating", from: 0,  to: 12,  ms: 1400 },
-        { stage: "chunking",   from: 12, to: 52,  ms: 3200 },
-        { stage: "indexing",   from: 52, to: 98,  ms: 3800 },
-      ];
-      for (const step of plan) {
-        const t0 = performance.now();
-        for (let t = 0; t < 1; ) {
-          t = Math.min(1, (performance.now() - t0) / step.ms);
-          const eased = 1 - Math.pow(1 - t, 2);
-          onUpdate({ stage: step.stage, status: "processing", progress: step.from + (step.to - step.from) * eased });
-          await wait(60);
-        }
-      }
-      const job = {
-        stage: "done", status: "completed", progress: 100, filename: ctx.filename,
-        result: {
-          chunking: { total_chunks: 48, text_chunks: 41, table_chunks: 7, pages: 12 },
-          indexing: { added: 42, updated: 0, skipped: 6, deleted: 0 },
-        },
-      };
-      onUpdate(job);
-      return job;
-    },
-  },
-  // Real data: asks the backend for the job's stage and final counts.
-  polling: {
-    async track(ctx, onUpdate) {
-      for (let misses = 0; misses < 5; ) {
-        let job;
-        try {
-          const r = await fetch(`${API}/upload/${ctx.fileId}/status`);
-          if (r.status === 404) throw Object.assign(new Error("The server no longer knows this upload. Was it restarted?"), { fatal: true });
-          if (!r.ok) throw new Error("status " + r.status);
-          job = await r.json();
-          misses = 0;
-        } catch (e) {
-          if (e.fatal) throw e;
-          misses++; await wait(1000); continue;
-        }
-        onUpdate(job);
-        if (job.status === "completed") return job;
-        if (job.status === "failed") throw Object.assign(new Error(job.error || "Processing failed."), { job });
-        await wait(700);
-      }
-      throw new Error("Lost connection to the server while processing.");
-    },
-  },
-  // websocket: { async track(ctx, onUpdate) { ... } },
-  // sse:       { async track(ctx, onUpdate) { ... } },
-};
-const ACTIVE_SOURCE = "polling"; // "dummy" for fake demo data
-
-/* ==========================================================================
-   UI
-   ========================================================================== */
 const STEPS = [
-  { key: "upload",     label: "Upload",   hint: "Sending your file to the server" },
-  { key: "validating", label: "Check",    hint: "Checking the PDF is valid" },
-  { key: "chunking",   label: "Chunk",    hint: "Reading, cleaning and splitting text and tables" },
-  { key: "indexing",   label: "Index",    hint: "Embedding chunks and saving them" },
+  { key: "upload",     label: "Upload", hint: "Sending your file to the server" },
+  { key: "validating", label: "Check",  hint: "Checking the PDF is valid" },
+  { key: "chunking",   label: "Chunk",  hint: "Reading, cleaning and splitting text and tables" },
+  { key: "indexing",   label: "Index",  hint: "Embedding chunks and saving them" },
 ];
-const TITLES = { upload: "Uploading", validating: "Checking the PDF", chunking: "Reading and chunking", indexing: "Embedding and indexing", done: "Complete" };
+const TITLES = { upload: "Uploading", validating: "Checking the PDF", chunking: "Reading and chunking", indexing: "Embedding and indexing" };
 const RING_LEN = 339.3;
 const CHECK = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
 
 const $ = id => document.getElementById(id);
 const el = { drop: $("drop"), file: $("file"), row: $("fileRow"), name: $("fileName"), size: $("fileSize"), clear: $("clear"),
   upload: $("upload"), progress: $("progress"), stage: $("stageLabel"), hint: $("stageHint"), pct: $("pct"), fill: $("fill"),
-  ring: $("ringFg"), steps: $("steps"), badge: $("demoBadge"), result: $("result") };
+  ring: $("ringFg"), steps: $("steps"), result: $("result") };
 
-let selected = null, busy = false, shown = 0;
+let selected = null, busy = false, shown = 0, current = "upload";
 
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const hide = n => n.classList.remove("show");
 const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+/* ---------- file picking ---------- */
 function pick(file) {
   if (!file || busy) return;
   if (!file.name.toLowerCase().endsWith(".pdf")) return showError("Only .pdf files are supported.");
@@ -309,16 +228,15 @@ function pick(file) {
   el.upload.disabled = false;
   hide(el.result); idle();
 }
-const hide = n => n.classList.remove("show");
 function reset() { selected = null; busy = false; el.file.value = ""; hide(el.row); el.upload.disabled = true; }
 
-idle();
 el.file.addEventListener("change", () => pick(el.file.files[0]));
 el.clear.addEventListener("click", reset);
 ["dragenter", "dragover"].forEach(t => el.drop.addEventListener(t, e => { e.preventDefault(); el.drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(t => el.drop.addEventListener(t, e => { e.preventDefault(); el.drop.classList.remove("over"); }));
 el.drop.addEventListener("drop", e => pick(e.dataTransfer.files[0]));
 
+/* ---------- progress display ---------- */
 function renderSteps(activeKey, state) {
   const idx = STEPS.findIndex(s => s.key === activeKey);
   el.steps.innerHTML = STEPS.map((s, i) => {
@@ -335,32 +253,48 @@ function idle() {
   el.pct.textContent = 0;
   el.stage.textContent = "Waiting for a file";
   el.hint.textContent = "Choose a PDF to begin";
-  el.badge.hidden = true;
   renderSteps(null, "idle");
 }
 
 function setProgress(pct, stepKey, state) {
   pct = Math.max(shown, Math.min(100, pct)); // never move backwards
-  shown = pct;
+  shown = pct; current = stepKey;
   el.progress.classList.remove("idle");
   el.progress.classList.toggle("done", state === "done");
   el.progress.classList.toggle("failed", state === "failed");
   el.fill.style.width = pct + "%";
   el.ring.style.strokeDashoffset = RING_LEN * (1 - pct / 100);
   el.pct.textContent = Math.round(pct);
-  el.stage.textContent = state === "failed" ? "Failed" : TITLES[stepKey] || "Processing";
-  el.hint.textContent = state === "done" ? "Your document is ready to search" : (STEPS.find(s => s.key === stepKey) || {}).hint || "";
+  el.stage.textContent = state === "failed" ? "Failed" : state === "done" ? "Complete" : TITLES[stepKey];
+  el.hint.textContent = state === "done" ? "Your document is ready to search" : (STEPS.find(s => s.key === stepKey) || {}).hint;
   renderSteps(stepKey, state);
 }
 
-/* Upload fills 0-25% of the bar, backend stages fill 25-100%. */
+/* Simulated progress: eases towards 95% and never finishes by itself.
+   It stops when the backend reports the real result. */
+function simulate() {
+  const t0 = performance.now();
+  const timer = setInterval(() => {
+    const pct = UPLOAD_SHARE + (95 - UPLOAD_SHARE) * (1 - Math.exp(-(performance.now() - t0) / 10000));
+    setProgress(pct, pct < 32 ? "validating" : pct < 62 ? "chunking" : "indexing");
+  }, 100);
+  return () => clearInterval(timer);
+}
+
+/* ---------- talking to the backend ---------- */
+function errorText(body) {
+  const d = body && (body.detail || body.message || body.error);
+  if (!d) return "";
+  return typeof d === "string" ? d : (d.message || d.reason || d.details || JSON.stringify(d));
+}
+
 function sendFile(file) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const form = new FormData();
     form.append("file", file);
     xhr.open("POST", API + "/upload");
-    xhr.upload.onprogress = e => { if (e.lengthComputable) setProgress((e.loaded / e.total) * 25, "upload"); };
+    xhr.upload.onprogress = e => { if (e.lengthComputable) setProgress((e.loaded / e.total) * UPLOAD_SHARE, "upload"); };
     xhr.onload = () => {
       let body = {};
       try { body = JSON.parse(xhr.responseText); } catch (_) {}
@@ -372,12 +306,27 @@ function sendFile(file) {
   });
 }
 
-function errorText(body) {
-  const d = body && (body.detail || body.message || body.error);
-  if (!d) return "";
-  return typeof d === "string" ? d : (d.message || d.reason || d.details || JSON.stringify(d));
+/* Waits for ingestion to finish and returns the job with the real result. */
+async function waitForResult(fileId) {
+  for (let misses = 0; misses < 5; ) {
+    try {
+      const r = await fetch(`${API}/upload/${fileId}/status`);
+      if (r.status === 404) throw Object.assign(new Error("The server no longer knows this upload. Was it restarted?"), { fatal: true });
+      if (!r.ok) throw new Error("status " + r.status);
+      const job = await r.json();
+      if (job.status === "completed") return job;
+      if (job.status === "failed") throw Object.assign(new Error(job.error || "Processing failed."), { job });
+      misses = 0;
+    } catch (e) {
+      if (e.fatal || e.job) throw e;
+      misses++;
+    }
+    await wait(POLL_MS);
+  }
+  throw new Error("Lost connection to the server while processing.");
 }
 
+/* ---------- result / error ---------- */
 function countUp(node, to) {
   const t0 = performance.now(), ms = 900;
   const tick = now => {
@@ -402,8 +351,8 @@ function showResult(job) {
   ];
   el.result.innerHTML = `
     <div class="r-head"><h2>Added to your knowledge base</h2><span class="lead">${esc(job.filename)}</span></div>
-    <div class="stats">${tiles.map(([cls, , label], i) =>
-      `<div class="stat ${cls}" style="--i:${i}"><b data-n="${tiles[i][1]}">0</b><span>${label}</span></div>`).join("")}</div>
+    <div class="stats">${tiles.map(([cls, n, label], i) =>
+      `<div class="stat ${cls}" style="--i:${i}"><b data-n="${n}">0</b><span>${label}</span></div>`).join("")}</div>
     <button class="btn ghost" type="button" id="again">Upload another document</button>`;
   el.result.classList.add("show");
   el.result.querySelectorAll("b[data-n]").forEach(b => countUp(b, +b.dataset.n));
@@ -419,32 +368,31 @@ function showError(message, code) {
   $("retry").onclick = () => { hide(el.result); idle(); busy = false; el.upload.disabled = !selected; };
 }
 
+/* ---------- go ---------- */
 el.upload.addEventListener("click", async () => {
   if (!selected || busy) return;
   busy = true; shown = 0;
   el.upload.disabled = true;
   hide(el.result);
-  const source = progressSources[ACTIVE_SOURCE];
-  el.badge.hidden = !source.isDemo;
   setProgress(0, "upload");
-  let active = "upload";
+  let stop = () => {};
   try {
     const accepted = await sendFile(selected);
-    active = "validating";
-    const job = await source.track(
-      { fileId: accepted.file_id, filename: accepted.filename },
-      j => { active = j.stage; setProgress(25 + j.progress * 0.75, j.stage === "queued" ? "validating" : j.stage, j.status === "completed" ? "done" : ""); }
-    );
+    stop = simulate();
+    const job = await waitForResult(accepted.file_id);
+    stop();
     setProgress(100, "indexing", "done");
     showResult(job);
   } catch (err) {
-    const stage = err.job && STEPS.some(s => s.key === err.job.stage) ? err.job.stage : active;
-    setProgress(shown, stage, "failed");
+    stop();
+    setProgress(shown, current, "failed");
     showError(err.message, err.job && err.job.error_code);
   } finally {
     busy = false;
   }
 });
+
+idle();
 </script>
 </body>
 </html>
