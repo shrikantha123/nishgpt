@@ -84,3 +84,34 @@ class TestInjectionRouter:
         assert response.status_code == 500
         assert response.json()["error"] == "FILE_SAVE_FAILED"
         mock_injection.ingest_upload.assert_not_awaited()
+
+
+class TestUploadStatus:
+    """The status endpoint exposes the job the pipeline is updating."""
+
+    def test_status_returns_job_with_nested_result(self):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from dependency.injetion_sevice import get_injetion
+        from injetion.job_store import JobStore
+        from router.injetion import router
+        from schema.injetion import ChunkingResult, IndexingResult, IngestionResult
+
+        jobs = JobStore()
+        jobs.register("abc", "doc.pdf")
+        jobs.complete("abc", IngestionResult(
+            chunking=ChunkingResult(total_chunks=10, text_chunks=8, table_chunks=2, pages=3),
+            indexing=IndexingResult(added=7, updated=0, skipped=3, deleted=0),
+        ))
+        service = type("S", (), {"jobs": jobs})()
+        app = FastAPI()
+        app.include_router(router, prefix="/api/v1")
+        app.dependency_overrides[get_injetion] = lambda: service
+        client = TestClient(app)
+
+        body = client.get("/api/v1/upload/abc/status").json()
+        assert body["status"] == "completed"
+        assert body["result"]["chunking"]["total_chunks"] == 10
+        assert body["result"]["indexing"]["skipped"] == 3
+        assert client.get("/api/v1/upload/nope/status").status_code == 404

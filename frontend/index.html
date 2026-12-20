@@ -85,7 +85,7 @@
   .ring { position: relative; width: 104px; height: 104px; }
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
   .ring .bg { fill: none; stroke: rgba(255,255,255,.09); stroke-width: 9; }
-  .ring .fg { fill: none; stroke: url(#grad); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 339.3; stroke-dashoffset: 339.3; filter: drop-shadow(0 0 6px rgba(225,29,46,.9)); }
+  .ring .fg { fill: none; stroke: url(#grad); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 339.3; stroke-dashoffset: 339.3; filter: drop-shadow(0 0 6px rgba(225,29,46,.9)); transition: stroke-dashoffset .6s ease; }
   .ring .spin { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 70%, rgba(255,77,94,.5) 100%); -webkit-mask: radial-gradient(circle, transparent 60%, #000 62%, #000 70%, transparent 72%); mask: radial-gradient(circle, transparent 60%, #000 62%, #000 70%, transparent 72%); animation: turn 1.6s linear infinite; }
   #progress.idle .ring .spin, #progress.done .ring .spin, #progress.failed .ring .spin { display: none; }
   .ring .num { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 1.7rem; font-variant-numeric: tabular-nums; }
@@ -94,7 +94,7 @@
   .info b { display: block; font-family: var(--font-head); font-size: 1.05rem; font-weight: 500; }
   .info p { color: var(--muted); font-size: .84rem; margin-top: 3px; }
   .track { height: 7px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; margin-top: 11px; }
-  .fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--red), var(--red-soft)); box-shadow: 0 0 14px rgba(225,29,46,.8); position: relative; overflow: hidden; transition: width .2s linear; }
+  .fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--red), var(--red-soft)); box-shadow: 0 0 14px rgba(225,29,46,.8); position: relative; overflow: hidden; transition: width .6s ease; }
   .fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.65) 50%, transparent 70%); transform: translateX(-100%); animation: sheen 1.5s ease-in-out infinite; }
   #progress.idle .fill::after, #progress.done .fill::after, #progress.failed .fill::after { display: none; }
   .badge { display: inline-block; margin-top: 9px; font-size: .7rem; padding: 3px 9px; border-radius: 99px; border: 1px solid rgba(255,77,94,.5); color: var(--red-soft); background: rgba(225,29,46,.12); }
@@ -247,11 +247,33 @@ const progressSources = {
       return job;
     },
   },
-  // polling:   { async track(ctx, onUpdate) { ... GET /upload/{file_id}/status ... } },
+  // Real data: asks the backend for the job's stage and final counts.
+  polling: {
+    async track(ctx, onUpdate) {
+      for (let misses = 0; misses < 5; ) {
+        let job;
+        try {
+          const r = await fetch(`${API}/upload/${ctx.fileId}/status`);
+          if (r.status === 404) throw Object.assign(new Error("The server no longer knows this upload. Was it restarted?"), { fatal: true });
+          if (!r.ok) throw new Error("status " + r.status);
+          job = await r.json();
+          misses = 0;
+        } catch (e) {
+          if (e.fatal) throw e;
+          misses++; await wait(1000); continue;
+        }
+        onUpdate(job);
+        if (job.status === "completed") return job;
+        if (job.status === "failed") throw Object.assign(new Error(job.error || "Processing failed."), { job });
+        await wait(700);
+      }
+      throw new Error("Lost connection to the server while processing.");
+    },
+  },
   // websocket: { async track(ctx, onUpdate) { ... } },
   // sse:       { async track(ctx, onUpdate) { ... } },
 };
-const ACTIVE_SOURCE = "dummy";
+const ACTIVE_SOURCE = "polling"; // "dummy" for fake demo data
 
 /* ==========================================================================
    UI
