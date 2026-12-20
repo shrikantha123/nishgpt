@@ -9,113 +9,102 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --black: #050505;
-    --red: #e11d2e;
-    --red-soft: #ff4d5e;
-    --white: #ffffff;
-    --muted: rgba(255,255,255,.58);
-    --line: rgba(255,255,255,.12);
-    --glass: rgba(255,255,255,.06);
-    --font-head: "Space Grotesk", system-ui, sans-serif;
-    --font-body: "Inter", system-ui, sans-serif;
+    --black: #050505; --red: #e11d2e; --red-soft: #ff4d5e; --white: #ffffff;
+    --muted: rgba(255,255,255,.58); --line: rgba(255,255,255,.12); --glass: rgba(255,255,255,.06);
+    --font-head: "Space Grotesk", system-ui, sans-serif; --font-body: "Inter", system-ui, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; }
   body {
-    min-height: 100vh;
-    font-family: var(--font-body);
-    color: var(--white);
+    min-height: 100vh; font-family: var(--font-body); color: var(--white);
     background:
       radial-gradient(60rem 40rem at 85% -10%, rgba(225,29,46,.38), transparent 60%),
       radial-gradient(45rem 35rem at -10% 110%, rgba(225,29,46,.22), transparent 60%),
       var(--black);
-    background-attachment: fixed;
-    display: flex; justify-content: center;
-    padding: 56px 20px 80px;
+    background-attachment: fixed; display: flex; justify-content: center; padding: 28px 20px 32px;
   }
-  main { width: 100%; max-width: 680px; }
+  main { width: 100%; max-width: 1020px; }
 
-  h1 { font-family: var(--font-head); font-size: clamp(2.6rem, 8vw, 4rem); font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+  header { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  h1 { font-family: var(--font-head); font-size: clamp(2rem, 5vw, 2.6rem); font-weight: 700; letter-spacing: -.03em; line-height: 1; }
   h1 .gpt { color: var(--red); }
-  .sub { margin-top: 12px; color: var(--muted); max-width: 46ch; line-height: 1.5; }
+  .sub { color: var(--muted); font-size: .92rem; }
+
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 16px; margin-top: 20px; align-items: start; }
+  .side { display: grid; gap: 16px; }
 
   .glass {
-    background: var(--glass);
-    border: 1px solid var(--line);
-    border-radius: 22px;
-    backdrop-filter: blur(22px) saturate(140%);
-    -webkit-backdrop-filter: blur(22px) saturate(140%);
-    box-shadow: 0 20px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
+    background: var(--glass); border: 1px solid var(--line); border-radius: 18px;
+    backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
+    box-shadow: 0 16px 48px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
   }
-  .panel { margin-top: 36px; padding: 22px; }
+  .panel { padding: 16px; }
 
   /* drop zone */
-  .drop { display: block; cursor: pointer; text-align: center; padding: 46px 20px; border: 1.5px dashed rgba(255,255,255,.22); border-radius: 16px; transition: border-color .2s, background .2s; }
+  .drop { display: block; cursor: pointer; text-align: center; padding: 22px 14px; border: 1.5px dashed rgba(255,255,255,.22); border-radius: 14px; transition: border-color .2s, background .2s; }
   .drop:hover, .drop:focus-within, .drop.over { border-color: var(--red); background: rgba(225,29,46,.08); }
   .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .drop svg { width: 40px; height: 40px; stroke: var(--red-soft); margin-bottom: 12px; }
-  .drop strong { display: block; font-family: var(--font-head); font-size: 1.15rem; font-weight: 500; }
-  .drop span { display: block; margin-top: 6px; color: var(--muted); font-size: .88rem; }
+  .drop svg { width: 28px; height: 28px; stroke: var(--red-soft); margin-bottom: 6px; }
+  .drop strong { display: block; font-family: var(--font-head); font-size: 1rem; font-weight: 500; }
+  .drop span { display: block; margin-top: 3px; color: var(--muted); font-size: .8rem; }
 
-  .file { display: none; align-items: center; gap: 14px; margin-top: 16px; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .file { display: none; align-items: center; gap: 10px; margin-top: 12px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
   .file.show { display: flex; }
-  .file .ico { flex: none; width: 40px; height: 48px; border-radius: 8px; background: var(--red); display: grid; place-items: center; font: 700 .72rem var(--font-head); }
+  .file .ico { flex: none; width: 30px; height: 36px; border-radius: 6px; background: var(--red); display: grid; place-items: center; font: 700 .62rem var(--font-head); }
   .file .meta { min-width: 0; flex: 1; }
-  .file .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
-  .file .size { color: var(--muted); font-size: .85rem; margin-top: 2px; }
-  .file .clear { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1.4rem; line-height: 1; padding: 4px 8px; border-radius: 8px; }
+  .file .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; font-size: .9rem; }
+  .file .size { color: var(--muted); font-size: .78rem; margin-top: 1px; }
+  .file .clear { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1.3rem; line-height: 1; padding: 2px 7px; border-radius: 8px; }
   .file .clear:hover { color: var(--white); background: rgba(255,255,255,.08); }
 
   /* glass buttons */
   .btn {
-    font-family: var(--font-head); font-size: 1rem; font-weight: 500; color: var(--white);
-    padding: 14px 26px; border-radius: 14px; cursor: pointer;
-    border: 1px solid rgba(255,255,255,.28);
+    font-family: var(--font-head); font-size: .95rem; font-weight: 500; color: var(--white);
+    padding: 11px 22px; border-radius: 12px; cursor: pointer; border: 1px solid rgba(255,255,255,.28);
     background: linear-gradient(135deg, rgba(225,29,46,.78), rgba(225,29,46,.34));
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 10px 30px rgba(225,29,46,.35), inset 0 1px 0 rgba(255,255,255,.35);
+    box-shadow: 0 8px 24px rgba(225,29,46,.35), inset 0 1px 0 rgba(255,255,255,.35);
     transition: transform .15s, box-shadow .2s, opacity .2s;
   }
-  .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(225,29,46,.5), inset 0 1px 0 rgba(255,255,255,.45); }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(225,29,46,.5), inset 0 1px 0 rgba(255,255,255,.45); }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
   .btn:focus-visible, .drop:focus-within { outline: 2px solid var(--white); outline-offset: 3px; }
   .btn.ghost { background: rgba(255,255,255,.07); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
-  .actions { margin-top: 18px; }
+  .actions { margin-top: 12px; }
   .actions .btn { width: 100%; }
 
-  /* ---------- progress ---------- */
-  #progress { display: none; margin-top: 20px; padding: 26px 22px; position: relative; overflow: hidden; }
-  #progress.show { display: block; animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
-  #progress::before { /* slow drifting glow behind the ring */
-    content: ""; position: absolute; width: 320px; height: 320px; left: -80px; top: -100px;
+  /* ---------- progress (always visible, idle until an upload starts) ---------- */
+  #progress { padding: 18px; position: relative; overflow: hidden; }
+  #progress::before {
+    content: ""; position: absolute; width: 260px; height: 260px; left: -70px; top: -90px;
     background: radial-gradient(circle, rgba(225,29,46,.45), transparent 65%);
-    filter: blur(24px); animation: drift 7s ease-in-out infinite alternate; pointer-events: none;
+    filter: blur(22px); animation: drift 7s ease-in-out infinite alternate; pointer-events: none;
   }
-  #progress.done::before { animation-play-state: paused; opacity: .5; }
-  .p-grid { position: relative; display: grid; grid-template-columns: 150px 1fr; gap: 26px; align-items: center; }
+  #progress.idle::before, #progress.done::before { animation-play-state: paused; opacity: .45; }
+  .p-grid { position: relative; display: grid; grid-template-columns: 104px 1fr; gap: 18px; align-items: center; }
 
-  .ring { position: relative; width: 150px; height: 150px; }
+  .ring { position: relative; width: 104px; height: 104px; }
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
   .ring .bg { fill: none; stroke: rgba(255,255,255,.09); stroke-width: 9; }
-  .ring .fg { fill: none; stroke: url(#grad); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 339.3; stroke-dashoffset: 339.3; filter: drop-shadow(0 0 7px rgba(225,29,46,.9)); }
+  .ring .fg { fill: none; stroke: url(#grad); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 339.3; stroke-dashoffset: 339.3; filter: drop-shadow(0 0 6px rgba(225,29,46,.9)); }
   .ring .spin { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 70%, rgba(255,77,94,.5) 100%); -webkit-mask: radial-gradient(circle, transparent 60%, #000 62%, #000 70%, transparent 72%); mask: radial-gradient(circle, transparent 60%, #000 62%, #000 70%, transparent 72%); animation: turn 1.6s linear infinite; }
-  #progress.done .ring .spin, #progress.failed .ring .spin { display: none; }
-  .ring .num { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 2.3rem; font-variant-numeric: tabular-nums; }
-  .ring .num small { font-size: 1rem; color: var(--muted); font-weight: 500; }
+  #progress.idle .ring .spin, #progress.done .ring .spin, #progress.failed .ring .spin { display: none; }
+  .ring .num { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+  .ring .num small { font-size: .8rem; color: var(--muted); font-weight: 500; }
 
-  .info b { display: block; font-family: var(--font-head); font-size: 1.15rem; font-weight: 500; }
-  .info p { color: var(--muted); font-size: .88rem; margin-top: 4px; min-height: 1.3em; }
-  .badge { display: inline-block; margin-top: 10px; font-size: .74rem; padding: 4px 10px; border-radius: 99px; border: 1px solid rgba(255,77,94,.5); color: var(--red-soft); background: rgba(225,29,46,.12); }
-
-  .track { height: 8px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; margin-top: 14px; position: relative; }
-  .fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--red), var(--red-soft)); box-shadow: 0 0 16px rgba(225,29,46,.8); position: relative; overflow: hidden; }
+  .info b { display: block; font-family: var(--font-head); font-size: 1.05rem; font-weight: 500; }
+  .info p { color: var(--muted); font-size: .84rem; margin-top: 3px; }
+  .track { height: 7px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; margin-top: 11px; }
+  .fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--red), var(--red-soft)); box-shadow: 0 0 14px rgba(225,29,46,.8); position: relative; overflow: hidden; transition: width .2s linear; }
   .fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.65) 50%, transparent 70%); transform: translateX(-100%); animation: sheen 1.5s ease-in-out infinite; }
-  #progress.done .fill::after, #progress.failed .fill::after { animation: none; display: none; }
+  #progress.idle .fill::after, #progress.done .fill::after, #progress.failed .fill::after { display: none; }
+  .badge { display: inline-block; margin-top: 9px; font-size: .7rem; padding: 3px 9px; border-radius: 99px; border: 1px solid rgba(255,77,94,.5); color: var(--red-soft); background: rgba(225,29,46,.12); }
+  .badge[hidden] { display: none; }
 
-  .steps { position: relative; list-style: none; padding: 0; margin-top: 24px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  .steps li { padding: 12px 10px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.04); font-size: .82rem; color: var(--muted); display: grid; gap: 8px; justify-items: start; transition: border-color .35s, background .35s, color .35s, transform .35s; }
-  .steps .dot { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; transition: background .3s, border-color .3s; }
-  .steps .dot svg { width: 12px; height: 12px; stroke: #fff; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .4s .1s; }
-  .steps li.active { color: var(--white); border-color: rgba(255,77,94,.7); background: rgba(225,29,46,.14); transform: translateY(-3px); box-shadow: 0 10px 26px rgba(225,29,46,.25); }
+  .steps { position: relative; list-style: none; padding: 0; margin-top: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .steps li { padding: 8px 10px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255,255,255,.04); font-size: .8rem; color: var(--muted); display: flex; align-items: center; gap: 8px; transition: border-color .35s, background .35s, color .35s, transform .35s; }
+  .steps .dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; transition: background .3s, border-color .3s; }
+  .steps .dot svg { width: 10px; height: 10px; stroke: #fff; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .4s .1s; }
+  .steps li.active { color: var(--white); border-color: rgba(255,77,94,.7); background: rgba(225,29,46,.14); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(225,29,46,.25); }
   .steps li.active .dot { border-color: var(--red-soft); border-top-color: transparent; animation: turn .8s linear infinite; }
   .steps li.done { color: var(--white); }
   .steps li.done .dot { background: var(--red); border-color: var(--red); }
@@ -125,27 +114,28 @@
   @keyframes turn { to { transform: rotate(360deg); } }
   @keyframes sheen { to { transform: translateX(100%); } }
   @keyframes drift { to { transform: translate(60px, 40px) scale(1.15); } }
-  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-  @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.94); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.94); } }
 
   /* ---------- result ---------- */
-  #result { display: none; margin-top: 20px; padding: 22px; }
+  #result { display: none; padding: 16px 18px 18px; }
   #result.show { display: block; animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
-  #result h2 { font-family: var(--font-head); font-size: 1.3rem; font-weight: 500; margin-bottom: 4px; }
-  #result .lead { color: var(--muted); font-size: .92rem; margin-bottom: 18px; overflow-wrap: anywhere; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
-  .stat { padding: 16px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid var(--line); animation: pop .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 70ms); }
-  .stat b { display: block; font-family: var(--font-head); font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .stat span { color: var(--muted); font-size: .84rem; }
-  .stat.main { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(225,29,46,.3), rgba(225,29,46,.08)); border-color: rgba(225,29,46,.5); }
-  .stat.main b { font-size: 3rem; }
+  .r-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+  #result h2 { font-family: var(--font-head); font-size: 1.1rem; font-weight: 500; }
+  #result .lead { color: var(--muted); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line); animation: pop .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 60ms); }
+  .stat b { display: block; font-family: var(--font-head); font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .stat span { color: var(--muted); font-size: .74rem; line-height: 1.2; display: block; }
+  .stat.main { background: linear-gradient(135deg, rgba(225,29,46,.34), rgba(225,29,46,.1)); border-color: rgba(225,29,46,.55); }
   .stat.skip b { color: var(--red-soft); }
-  .error { color: #ffb3ba; background: rgba(225,29,46,.14); border: 1px solid rgba(225,29,46,.5); border-radius: 14px; padding: 14px 16px; line-height: 1.5; overflow-wrap: anywhere; }
-  .error code { font-size: .8rem; opacity: .8; }
-  #result .btn { margin-top: 18px; width: 100%; }
+  .error { color: #ffb3ba; background: rgba(225,29,46,.14); border: 1px solid rgba(225,29,46,.5); border-radius: 12px; padding: 11px 14px; font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .error code { font-size: .78rem; opacity: .8; }
+  #result .btn { margin-top: 12px; width: 100%; padding: 9px 18px; }
 
-  @media (max-width: 560px) {
-    .p-grid { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
     .steps { grid-template-columns: repeat(2, 1fr); }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -153,48 +143,52 @@
 </head>
 <body>
 <main>
-  <h1>Nish<span class="gpt">GPT</span></h1>
-  <p class="sub">Upload a PDF and watch it get read, split into chunks and added to your knowledge base.</p>
+  <header>
+    <h1>Nish<span class="gpt">GPT</span></h1>
+    <p class="sub">Upload a PDF and watch it get read, chunked and added to your knowledge base.</p>
+  </header>
 
-  <section class="panel glass">
-    <label class="drop" id="drop">
-      <input type="file" id="file" accept="application/pdf,.pdf">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-      <strong>Drop a PDF here or click to browse</strong>
-      <span>PDF only, up to 50 MB</span>
-    </label>
-
-    <div class="file" id="fileRow">
-      <div class="ico">PDF</div>
-      <div class="meta"><div class="name" id="fileName"></div><div class="size" id="fileSize"></div></div>
-      <button class="clear" id="clear" type="button" aria-label="Remove file">×</button>
-    </div>
-
-    <div class="actions"><button class="btn" id="upload" type="button" disabled>Upload and process</button></div>
-  </section>
-
-  <section class="glass" id="progress" aria-live="polite">
-    <div class="p-grid">
-      <div class="ring">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e11d2e"/><stop offset="1" stop-color="#ff8a95"/></linearGradient></defs>
-          <circle class="bg" cx="60" cy="60" r="54"/>
-          <circle class="fg" id="ringFg" cx="60" cy="60" r="54"/>
-        </svg>
-        <div class="spin"></div>
-        <div class="num"><span><span id="pct">0</span><small>%</small></span></div>
+  <div class="layout">
+    <section class="panel glass">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="application/pdf,.pdf">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <strong>Drop a PDF or click to browse</strong>
+        <span>PDF only, up to 50 MB</span>
+      </label>
+      <div class="file" id="fileRow">
+        <div class="ico">PDF</div>
+        <div class="meta"><div class="name" id="fileName"></div><div class="size" id="fileSize"></div></div>
+        <button class="clear" id="clear" type="button" aria-label="Remove file">×</button>
       </div>
-      <div class="info">
-        <b id="stageLabel">Uploading</b>
-        <p id="stageHint">Sending your file to the server</p>
-        <div class="track"><div class="fill" id="fill"></div></div>
-        <span class="badge" id="demoBadge" hidden>Demo progress</span>
-      </div>
-    </div>
-    <ul class="steps" id="steps"></ul>
-  </section>
+      <div class="actions"><button class="btn" id="upload" type="button" disabled>Upload and process</button></div>
+    </section>
 
-  <section class="glass" id="result"></section>
+    <div class="side">
+      <section class="glass idle" id="progress" aria-live="polite">
+        <div class="p-grid">
+          <div class="ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e11d2e"/><stop offset="1" stop-color="#ff8a95"/></linearGradient></defs>
+              <circle class="bg" cx="60" cy="60" r="54"/>
+              <circle class="fg" id="ringFg" cx="60" cy="60" r="54"/>
+            </svg>
+            <div class="spin"></div>
+            <div class="num"><span><span id="pct">0</span><small>%</small></span></div>
+          </div>
+          <div class="info">
+            <b id="stageLabel">Waiting for a file</b>
+            <p id="stageHint">Choose a PDF to begin</p>
+            <div class="track"><div class="fill" id="fill"></div></div>
+            <span class="badge" id="demoBadge" hidden>Demo progress</span>
+          </div>
+        </div>
+        <ul class="steps" id="steps"></ul>
+      </section>
+
+      <section class="glass" id="result"></section>
+    </div>
+  </div>
 </main>
 
 <script>
@@ -291,11 +285,12 @@ function pick(file) {
   el.size.textContent = fmtSize(file.size);
   el.row.classList.add("show");
   el.upload.disabled = false;
-  hide(el.result); hide(el.progress);
+  hide(el.result); idle();
 }
 const hide = n => n.classList.remove("show");
 function reset() { selected = null; busy = false; el.file.value = ""; hide(el.row); el.upload.disabled = true; }
 
+idle();
 el.file.addEventListener("change", () => pick(el.file.files[0]));
 el.clear.addEventListener("click", reset);
 ["dragenter", "dragover"].forEach(t => el.drop.addEventListener(t, e => { e.preventDefault(); el.drop.classList.add("over"); }));
@@ -310,10 +305,22 @@ function renderSteps(activeKey, state) {
   }).join("");
 }
 
+function idle() {
+  shown = 0;
+  el.progress.className = "glass idle";
+  el.fill.style.width = "0%";
+  el.ring.style.strokeDashoffset = RING_LEN;
+  el.pct.textContent = 0;
+  el.stage.textContent = "Waiting for a file";
+  el.hint.textContent = "Choose a PDF to begin";
+  el.badge.hidden = true;
+  renderSteps(null, "idle");
+}
+
 function setProgress(pct, stepKey, state) {
   pct = Math.max(shown, Math.min(100, pct)); // never move backwards
   shown = pct;
-  el.progress.classList.add("show");
+  el.progress.classList.remove("idle");
   el.progress.classList.toggle("done", state === "done");
   el.progress.classList.toggle("failed", state === "failed");
   el.fill.style.width = pct + "%";
@@ -372,24 +379,22 @@ function showResult(job) {
     ["", c.pages, "Pages with content"],
   ];
   el.result.innerHTML = `
-    <h2>Added to your knowledge base</h2>
-    <p class="lead">${esc(job.filename)}</p>
+    <div class="r-head"><h2>Added to your knowledge base</h2><span class="lead">${esc(job.filename)}</span></div>
     <div class="stats">${tiles.map(([cls, , label], i) =>
       `<div class="stat ${cls}" style="--i:${i}"><b data-n="${tiles[i][1]}">0</b><span>${label}</span></div>`).join("")}</div>
     <button class="btn ghost" type="button" id="again">Upload another document</button>`;
   el.result.classList.add("show");
   el.result.querySelectorAll("b[data-n]").forEach(b => countUp(b, +b.dataset.n));
-  $("again").onclick = () => { hide(el.result); hide(el.progress); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  $("again").onclick = () => { hide(el.result); idle(); reset(); };
 }
 
 function showError(message, code) {
   el.result.innerHTML = `
-    <h2>Something went wrong</h2>
-    <p class="lead">Fix the issue and upload again.</p>
+    <div class="r-head"><h2>Something went wrong</h2></div>
     <div class="error">${esc(message)}${code ? `<br><code>${esc(code)}</code>` : ""}</div>
     <button class="btn ghost" type="button" id="retry">Try again</button>`;
   el.result.classList.add("show");
-  $("retry").onclick = () => { hide(el.result); hide(el.progress); busy = false; el.upload.disabled = !selected; };
+  $("retry").onclick = () => { hide(el.result); idle(); busy = false; el.upload.disabled = !selected; };
 }
 
 el.upload.addEventListener("click", async () => {

@@ -17,7 +17,7 @@ class TestInjectionService:
         """Test getting injection instance from request state."""
         mock_injection = Mock()
         mock_request = Mock(spec=Request)
-        mock_request.state.injetion = mock_injection
+        mock_request.app.state.injetion = mock_injection
 
         result = await get_injetion(mock_request)
 
@@ -27,8 +27,8 @@ class TestInjectionService:
     async def test_get_injetion_returns_none_when_not_set(self):
         """Test getting injection when not set in request state."""
         mock_request = Mock(spec=Request)
-        mock_request.state = Mock()
-        mock_request.state.injetion = None
+        mock_request.app.state = Mock()
+        mock_request.app.state.injetion = None
 
         result = await get_injetion(mock_request)
 
@@ -40,7 +40,7 @@ class TestInjectionService:
         custom_injection = Mock()
         custom_injection.name = "CustomInjection"
         mock_request = Mock(spec=Request)
-        mock_request.state.injetion = custom_injection
+        mock_request.app.state.injetion = custom_injection
 
         result = await get_injetion(mock_request)
 

@@ -50,7 +50,8 @@ async def lifespan(app: FastAPI):
     app.state.record_manager = record_manager
 
     print("Injection service initialized successfully")
-    yield
+    # Yielded state is exposed as request.state, which get_injetion reads.
+    yield {"injetion": injection_service}
 
     # Shutdown: Cleanup resources
     print("Shutting down...")
