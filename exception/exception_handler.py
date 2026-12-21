@@ -83,6 +83,7 @@ async def injection_exception_handler(request: Request, exc: InjectionError):
 
 async def retrieval_exception_handler(request: Request, exc: RetrievalError):
     """Handle retrieval errors."""
+    logger.error("Retrieval/generation error %s: %s", exc.error_code, exc.details)
     return JSONResponse(
         status_code=get_exception_status_code(exc),
         content={
