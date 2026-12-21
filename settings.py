@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # LLM settings
     groq_api_key: str | None = Field(default=None, description="Groq API key for LLM")
-    llm_model: str = Field(default="llama-3.3-70b-versatile", description="LLM model name")
+    llm_model: str = Field(default="openai/gpt-oss-120b", description="LLM model name")
     temperature: float = Field(default=0.7, description="LLM sampling temperature")
     max_tokens: int | None = Field(default=None, description="Maximum tokens for LLM generation")
 
