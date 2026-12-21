@@ -126,6 +126,7 @@ async def health_check():
     return {"status": "healthy"}
 
 app.mount("/injest_ui", StaticFiles(directory="frontend",html=True), name="app")
+app.mount("/site", StaticFiles(directory=settings.base_dir / "site", html=True), name="site")
 
 if __name__ == "__main__":
     import uvicorn
