@@ -1,6 +1,6 @@
 import json
 
-from langchain.tools import tool
+from langchain_core.tools import tool
 
 from service.audio_service import get_audios_with_thumbnails
 

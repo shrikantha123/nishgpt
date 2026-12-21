@@ -7,7 +7,7 @@ from clients.reranker import get_reranker
 from service.orchestrator import Orchestrator
 
 if TYPE_CHECKING:
-    from langchain_jina import JinaRerank
+    from langchain_community.document_compressors.jina_rerank import JinaRerank
 
 
 def get_orchestrator(

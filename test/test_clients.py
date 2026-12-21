@@ -27,6 +27,7 @@ class TestEmbeddingClient:
         mock_settings = Mock(spec=Settings)
         mock_settings.dense_embedding_model = "models/embedding-001"
         mock_settings.google_api_key = "test_api_key"
+        mock_settings.dense_vector_size = 768
 
         with patch('clients.embedding.GoogleGenerativeAIEmbeddings') as mock_embeddings:
             result = get_dense_embedding_client(mock_settings)
@@ -38,6 +39,7 @@ class TestEmbeddingClient:
         mock_settings = Mock(spec=Settings)
         mock_settings.dense_embedding_model = "default_model"
         mock_settings.google_api_key = "default_key"
+        mock_settings.dense_vector_size = 768
 
         with patch('clients.embedding.GoogleGenerativeAIEmbeddings') as mock_embeddings:
             result = get_dense_embedding_client(

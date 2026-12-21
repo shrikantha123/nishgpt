@@ -171,8 +171,8 @@ class TestRegisterExceptionHandlers:
 
         register_exception_handlers(mock_app)
 
-        # Check that add_exception_handler was called 3 times
-        assert mock_app.add_exception_handler.call_count == 3
+        # ClientInitializationError, InjectionError, RetrievalError, Exception
+        assert mock_app.add_exception_handler.call_count == 4
 
     def test_register_exception_handlers_client_error(self):
         """Test that ClientInitializationError handler is registered."""
