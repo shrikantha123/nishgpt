@@ -148,6 +148,7 @@ class Orchestrator:
         except SearchError:
             raise
         except Exception as e:
+            logger.exception("Chat pipeline failed")
             raise SearchError("ORCHESTRATION_FAILED", f"Failed to run chatbot: {str(e)}")
     
     def clear_session(self, session_id: str):

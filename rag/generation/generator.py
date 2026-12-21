@@ -2,9 +2,14 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, ToolMessage
 from langchain_core.tools import BaseTool
+import logging
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from exception.retrival_exception import SearchError
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -40,6 +45,8 @@ async def generate_response(
     Raises:
         SearchError: If generation fails
     """
+    started = time.perf_counter()
+    logger.info("Generation started (context_chars=%d, history_messages=%d)", len(context), len(history))
     try:
         llm_with_tools = llm.bind_tools(tools) if tools else llm
         tools_by_name = {t.name: t for t in (tools or [])}
@@ -65,23 +72,29 @@ async def generate_response(
             for call in tool_calls:
                 tool = tools_by_name.get(call["name"])
                 if tool is None:
+                    logger.warning("LLM asked for an unknown tool: %s", call["name"])
                     messages.append(ToolMessage(
                         content=f"Tool {call['name']} not found",
                         tool_call_id=call["id"],
                     ))
                     continue
+                logger.info("Calling tool %s", call["name"])
                 tool_message = await tool.ainvoke(call)  # returns a ToolMessage
                 messages.append(tool_message)
                 tool_outputs.append(str(tool_message.content))
 
             response = await llm_with_tools.ainvoke(messages)
 
+        if not response.content:
+            logger.warning("LLM returned an empty reply")
+        logger.info("Generation finished in %.2fs (tools_used=%d)", time.perf_counter() - started, len(tool_outputs))
         return GenerationResult(
             content=response.content if hasattr(response, "content") else str(response),
             tool_outputs=tool_outputs,
         )
 
     except Exception as e:
+        logger.exception("Generation (LLM or tool) failed after %.2fs", time.perf_counter() - started)
         raise SearchError("GENERATION_FAILED", f"Failed to generate response: {str(e)}")
 
 

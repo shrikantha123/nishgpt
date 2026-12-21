@@ -1,8 +1,12 @@
 import json
+import logging
 
 from langchain_core.tools import tool
 
 from service.image_service import get_images
+
+
+logger = logging.getLogger(__name__)
 
 
 @tool
@@ -13,4 +17,8 @@ async def show_images(number_of_images: int | None = 3) -> str:
     '''
     count = 3 if number_of_images is None else number_of_images
     urls = get_images(count)
+    if not urls:
+        logger.warning("No images found to show")
+    else:
+        logger.info("Showing %d images", len(urls))
     return json.dumps({"shown": bool(urls), "count": len(urls), "images": urls})

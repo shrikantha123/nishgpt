@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 import os
 
@@ -14,6 +15,10 @@ from router.frontend import router as frontend_router
 from router.chat import router as chat_router
 from exception.exception_handler import register_exception_handlers
 from fastapi.staticfiles import StaticFiles
+
+# Without this, INFO logs are dropped and never show up in Render.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
