@@ -103,9 +103,13 @@ class Orchestrator:
             # Retrieve documents
             documents = await retrieve(query, self.vectorstore)
             
-            # Rerank if enabled and reranker is available
+            # Rerank if enabled and reranker is available (optional: fall back on failure)
             if use_reranking and self.reranker:
-                documents = await rerank_documents(query, documents, self.reranker)
+                try:
+                    documents = await rerank_documents(query, documents, self.reranker)
+                except SearchError as exc:
+                    import logging
+                    logging.getLogger(__name__).warning("Reranking skipped due to error: %s", exc.details)
             
             # Format context
             context = format_context(documents)
