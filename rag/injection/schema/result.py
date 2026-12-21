@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from schema.injetion.chunking import ChunkingResult
-from schema.injetion.indexing import IndexingResult
+from rag.injection.schema.chunking import ChunkingResult
+from rag.injection.schema.indexing import IndexingResult
 
 
 @dataclass

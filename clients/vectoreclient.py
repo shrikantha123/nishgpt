@@ -46,31 +46,36 @@ def get_qdrant_client(
         ) from e
 
 
-def ensure_collection(
-    client: QdrantClient,
-    settings_obj: Settings,
-    collection_name: str | None = None,
-) -> None:
-    """Create the hybrid (dense + sparse) collection if it does not exist yet.
-
-    QdrantVectorStore validates that the collection exists when it is constructed,
-    so this must run before ``get_vector_store``.
-    """
+def ensure_collection(client, settings_obj, collection_name=None):
     name = collection_name or settings_obj.collection_name
-    if client.collection_exists(name):
+
+    print("COLLECTION NAME:", name)
+
+    exists = client.collection_exists(name)
+
+    print("COLLECTION EXISTS:", exists)
+
+    if exists:
+        print("Skipping collection creation")
         return
+
+    print("Creating collection:", name)
 
     client.create_collection(
         collection_name=name,
         vectors_config={
-            DENSE_VECTOR_NAME: VectorParams(size=settings_obj.dense_vector_size, distance=Distance.COSINE)
+            DENSE_VECTOR_NAME: VectorParams(
+                size=settings_obj.dense_vector_size,
+                distance=Distance.COSINE
+            )
         },
         sparse_vectors_config={
-            SPARSE_VECTOR_NAME: SparseVectorParams(index=SparseIndexParams(on_disk=False))
+            SPARSE_VECTOR_NAME: SparseVectorParams(
+                index=SparseIndexParams(on_disk=False)
+            )
         },
     )
-
-
+    
 def get_vector_store(
     settings_obj: Settings,
     collection_name: str | None = None,

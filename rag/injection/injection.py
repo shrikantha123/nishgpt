@@ -11,12 +11,12 @@ from langchain_core.indexing import index
 
 from clients.vectoreclient import ensure_collection
 from exception.injection_exception import InjectionError, PDFValidationError
-from injetion.chunking import chunk_documents
-from injetion.cleaning import run_cleaning_pipeline
-from injetion.loading import load_pdf_with_tables
-from injetion.job_store import JobStore
-from schema.injetion import ChunkingResult, IndexingResult, IngestionResult
-from injetion.validation import validate_pdf
+from rag.injection.chunking import chunk_documents
+from rag.injection.cleaning import run_cleaning_pipeline
+from rag.injection.loading import load_pdf_with_tables
+from rag.injection.job_store import JobStore
+from rag.injection.schema import ChunkingResult, IndexingResult, IngestionResult
+from rag.injection.validation import validate_pdf
 
 logger = logging.getLogger(__name__)
 

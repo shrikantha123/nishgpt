@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from collections import OrderedDict
 
-from schema.injetion import IngestionJob, IngestionResult, JobStatus
-from schema.injetion.job import utc_now
+from rag.injection.schema import IngestionJob, IngestionResult, JobStatus
+from rag.injection.schema.job import utc_now
 
 
 class JobStore:

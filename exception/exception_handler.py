@@ -20,6 +20,7 @@ from exception.injection_exception import (
     DocumentCleaningError,
     PDFValidationError
 )
+from exception.retrival_exception import RetrievalError
 
 
 # Mapping of exception types to HTTP status codes
@@ -35,6 +36,7 @@ EXCEPTION_STATUS_CODES = {
     PDFLoaderError: status.HTTP_400_BAD_REQUEST,
     DocumentCleaningError: status.HTTP_500_INTERNAL_SERVER_ERROR,
     PDFValidationError: status.HTTP_400_BAD_REQUEST,
+    RetrievalError: status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
 
 
@@ -79,6 +81,18 @@ async def injection_exception_handler(request: Request, exc: InjectionError):
     )
 
 
+async def retrieval_exception_handler(request: Request, exc: RetrievalError):
+    """Handle retrieval errors."""
+    return JSONResponse(
+        status_code=get_exception_status_code(exc),
+        content={
+            "error": exc.error_code,
+            "message": exc.details,
+            "type": exc.__class__.__name__
+        }
+    )
+
+
 async def generic_exception_handler(request: Request, exc: Exception):
     """Handle generic uncaught exceptions without leaking internal details."""
     logger.exception("Unhandled exception", exc_info=exc)
@@ -100,4 +114,5 @@ def register_exception_handlers(app):
     """
     app.add_exception_handler(ClientInitializationError, client_initialization_exception_handler)
     app.add_exception_handler(InjectionError, injection_exception_handler)
+    app.add_exception_handler(RetrievalError, retrieval_exception_handler)
     app.add_exception_handler(Exception, generic_exception_handler)

@@ -1,5 +1,5 @@
-from injetion.chunking import chunk_structured_text, prepare_table_documents, filter_table_pages, chunk_documents
-from injetion.loading import load_pdf_with_pypdfloader, load_pdf_with_tables
+from rag.injection.chunking import chunk_structured_text, prepare_table_documents, filter_table_pages, chunk_documents
+from rag.injection.loading import load_pdf_with_pypdfloader, load_pdf_with_tables
 from settings import Settings, settings
 import pytest
 from pathlib import Path
@@ -20,7 +20,7 @@ def test_extract_text():
 
 def test_extract_tables():
     """Test table extraction from PDF."""
-    from injetion.loading import extract_tables_with_fitz
+    from rag.injection.loading import extract_tables_with_fitz
     table_docs = extract_tables_with_fitz(PDF_PATH)
 
     assert len(table_docs) > 0, "Tables should be extracted"
@@ -71,7 +71,7 @@ def test_chunk_structured_text():
 
 def test_prepare_table_documents():
     """Test table document preparation (keeps tables whole)."""
-    from injetion.loading import extract_tables_with_fitz
+    from rag.injection.loading import extract_tables_with_fitz
     table_docs = extract_tables_with_fitz(PDF_PATH)
     prepared_tables = prepare_table_documents(table_docs)
 

@@ -5,14 +5,15 @@ from pathlib import Path
 import os
 
 from settings import settings
-from injetion.injetion import Injetion
+from rag.injection.injection import Injetion
 from clients.embedding import get_dense_embedding_client, get_sparse_embedding_client
 from clients.sql_recordmanger import get_sql_record_manager
 from clients.vectoreclient import get_qdrant_client, get_vector_store
 from router.injetion import router as injection_router
 from router.frontend import router as frontend_router
+from router.chat import router as chat_router
 from exception.exception_handler import register_exception_handlers
-
+from fastapi.staticfiles import StaticFiles
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -23,6 +24,14 @@ async def lifespan(app: FastAPI):
     # Create upload directory if it doesn't exist
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
+
+    # Create static/audio directory if it doesn't exist
+    audio_dir = settings.base_dir / settings.audio_dir
+    audio_dir.mkdir(parents=True, exist_ok=True)
+
+    # Create static/thumbnails directory if it doesn't exist
+    thumbnail_dir = settings.base_dir / settings.thumbnail_dir
+    thumbnail_dir.mkdir(parents=True, exist_ok=True)
 
     # Initialize clients
     dense_embeddings = get_dense_embedding_client(settings)
@@ -48,6 +57,7 @@ async def lifespan(app: FastAPI):
     app.state.injetion = injection_service
     app.state.qdrant_client = qdrant_client
     app.state.record_manager = record_manager
+    app.state.vectorstore = vector_store
 
     print("Injection service initialized successfully")
     # Yielded state is exposed as request.state, which get_injetion reads.
@@ -94,7 +104,14 @@ app.add_middleware(
 
 # Register routers
 app.include_router(injection_router, prefix="/api/v1")
+app.include_router(chat_router, prefix="/api/v1")
 app.include_router(frontend_router)
+
+app.mount(
+    "/static",
+    StaticFiles(directory=settings.base_dir / "static"),
+    name="static",
+)
 
 
 @app.get("/")
@@ -108,6 +125,7 @@ async def health_check():
     """Health check endpoint."""
     return {"status": "healthy"}
 
+app.mount("/injest_ui", StaticFiles(directory="frontend",html=True), name="app")
 
 if __name__ == "__main__":
     import uvicorn

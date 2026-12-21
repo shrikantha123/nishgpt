@@ -7,8 +7,8 @@ from unittest.mock import Mock, patch
 
 from langchain_core.documents import Document
 
-from injetion.injetion import Injetion
-from injetion.validation import (
+from rag.injection.injection import Injetion
+from rag.injection.validation import (
     check_pdf_size,
     check_pdf_magic_bytes,
     check_pdf_empty,
@@ -259,8 +259,8 @@ async def test_insert_document_success(injection_dependencies, chunks):
     injection = injection_dependencies["injection"]
 
     # autospec makes the test fail if the call does not match index()'s real signature
-    with patch("injetion.injetion.ensure_collection") as mock_ensure, \
-         patch("injetion.injetion.index", autospec=True) as mock_index:
+    with patch("rag.injection.injection.ensure_collection") as mock_ensure, \
+         patch("rag.injection.injection.index", autospec=True) as mock_index:
 
         await injection.insert_document(chunks)
 
@@ -282,7 +282,7 @@ async def test_insert_document_failure(injection_dependencies, chunks):
     injection = injection_dependencies["injection"]
 
     with patch(
-        "injetion.injetion.ensure_collection",
+        "rag.injection.injection.ensure_collection",
         side_effect=Exception("Connection failed"),
     ):
         with pytest.raises(InjectionError) as exc:
@@ -425,7 +425,7 @@ async def test_save_upload_disk_failure(injection_dependencies, pdf_file):
 
     injection = injection_dependencies["injection"]
 
-    with patch("injetion.injetion.aiofiles.open", side_effect=IOError("disk full")):
+    with patch("rag.injection.injection.aiofiles.open", side_effect=IOError("disk full")):
         with pytest.raises(InjectionError) as exc:
             await injection.save_upload(make_upload(pdf_file.read_bytes()))
 

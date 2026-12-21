@@ -1,6 +1,6 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 
-from dependency.injetion_sevice import get_injetion
+from dependency.injection_service import get_injetion
 
 router = APIRouter(tags=["Injetion"])
 

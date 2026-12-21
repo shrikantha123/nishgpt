@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from schema.injetion.result import IngestionResult
+from rag.injection.schema.result import IngestionResult
 
 
 class JobStatus(str, Enum):

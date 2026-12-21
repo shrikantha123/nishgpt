@@ -1,0 +1,14 @@
+import json
+
+from langchain.tools import tool
+
+from service.audio_service import get_audios_with_thumbnails
+
+
+@tool
+async def show_audios() -> str:
+    '''
+    Show audio files of nishmitha to the users with their matching thumbnails
+    '''
+    audios = get_audios_with_thumbnails()
+    return json.dumps({"shown": bool(audios), "count": len(audios), "audios": audios})

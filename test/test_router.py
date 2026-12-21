@@ -93,10 +93,10 @@ class TestUploadStatus:
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
 
-        from dependency.injetion_sevice import get_injetion
-        from injetion.job_store import JobStore
+        from dependency.injection_service import get_injetion
+        from rag.injection.job_store import JobStore
         from router.injetion import router
-        from schema.injetion import ChunkingResult, IndexingResult, IngestionResult
+        from rag.injection.schema import ChunkingResult, IndexingResult, IngestionResult
 
         jobs = JobStore()
         jobs.register("abc", "doc.pdf")

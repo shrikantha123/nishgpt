@@ -1,0 +1,14 @@
+import json
+
+from langchain.tools import tool
+
+from service.image_service import get_images
+
+
+@tool
+async def show_images(number_of_images: int) -> str:
+    '''
+    Show images of nishmitha to the users based on the number of images requested
+    '''
+    urls = get_images(number_of_images)
+    return json.dumps({"shown": bool(urls), "count": len(urls), "images": urls})

@@ -4,6 +4,9 @@ from langchain_core.embeddings import Embeddings
 from langchain_qdrant import FastEmbedSparse
 from settings import Settings, settings
 from exception.client_exception import EmbeddingClientError
+import os
+from dotenv import load_dotenv
+load_dotenv()
 
 
 @lru_cache(maxsize=10)
@@ -26,7 +29,8 @@ def get_dense_embedding_client(
         _settings = settings_obj or settings
         return GoogleGenerativeAIEmbeddings(
             model=model or _settings.dense_embedding_model,
-            google_api_key=api_key or _settings.google_api_key,
+            google_api_key=api_key or _settings.google_api_key or os.getenv("google_api_key"),
+            output_dimensionality=_settings.dense_vector_size
         )
     except Exception as e:
         raise EmbeddingClientError(

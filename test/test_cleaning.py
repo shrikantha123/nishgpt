@@ -5,7 +5,7 @@ import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from langchain_core.documents import Document
-from injetion.cleaning import (
+from rag.injection.cleaning import (
     remove_headers_footers,
     clean_decorative_symbols,
     fix_hyphenation,
