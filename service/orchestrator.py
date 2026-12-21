@@ -3,8 +3,11 @@ from langchain_core.language_models import BaseLanguageModel
 from langchain_core.tools import BaseTool
 from langchain_core.messages import BaseMessage
 import json
+import logging
 from typing import Optional, TYPE_CHECKING
 from settings import settings
+
+logger = logging.getLogger(__name__)
 from rag.retrieval.retrieval import retrieve
 from rag.retrieval.reranker import rerank_documents
 from rag.generation.generator import generate_response, format_history, format_context
@@ -108,8 +111,7 @@ class Orchestrator:
                 try:
                     documents = await rerank_documents(query, documents, self.reranker)
                 except SearchError as exc:
-                    import logging
-                    logging.getLogger(__name__).warning("Reranking skipped due to error: %s", exc.details)
+                    logger.warning("Reranking skipped due to error: %s", exc.details)
             
             # Format context
             context = format_context(documents)
