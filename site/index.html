@@ -295,6 +295,17 @@ footer{background:#000;color:#f6f1e7;border-top:4px solid var(--red);padding:56p
 .ngi svg{width:20px;height:20px;stroke-width:2}
 .ngn{margin:0;padding:0 16px 12px;text-align:center;font-size:11.5px;color:#8b8b95}
 @media(max-width:520px){.ngp{right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 76px);height:calc(100dvh - 110px)}}
+.ngp{inset:0;width:100%;height:100vh;height:100dvh;border:0;border-radius:0;box-shadow:none;z-index:130;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.ngh,.ngb,.ngc,.ngi{padding-left:max(16px,calc((100% - 820px)/2));padding-right:max(16px,calc((100% - 820px)/2))}
+.ngb>*{flex-shrink:0}
+html.ngopen{overflow:hidden}
+.ngm.bot{white-space:pre-wrap}
+.ngm.rich{max-width:100%}
+.ngm .tw{overflow-x:auto;margin:8px 0;white-space:normal}
+.ngm table{border-collapse:collapse;background:#fff;font-size:13.5px}
+.ngm th,.ngm td{border:1px solid #d9d9e0;padding:7px 12px;text-align:left;vertical-align:top}
+.ngm th{background:#111;color:#fff;font-weight:600}
+.ngm a.tel{margin:0;padding:0;background:none;border:0;font-size:inherit;text-decoration:underline}
 @media(prefers-reduced-motion:reduce){.ngf::after,.ngt i{animation:none!important}}
 </style></head><body>
 <header>
@@ -411,12 +422,12 @@ gp.innerHTML=`${hearts(['✦','✧','★','💫'])}<div class="gi"><h3>Truth or 
 $('#cp').onclick=()=>{if(busy)return;busy=true;sfx.click();$('#rs').innerHTML='';rot+=1800+Math.random()*360;$('#wd').style.transform=`rotate(${rot}deg)`;
 const T=4600,n=34;for(let k=1;k<=n;k++)setTimeout(()=>sfx.tick(1000-k*14),T*Math.pow(k/n,.6));
 setTimeout(()=>{const seg=Math.floor(((360-rot%360)%360)/45),name=SEG[seg],ch=rnd(CH[name]);sfx.win();busy=false;$('#rs').innerHTML=`<div class="rs"><small>${name}</small><p>${ch}</p><a class="btn dk" target="_blank" rel="noopener" href="${wa('Truth or dare spinner gave me: '+name+' - '+ch)}">Send to Nishmitha on WhatsApp</a></div>`},T+150)}}
-$('#cf').onsubmit=e=>{e.preventDefault();const g=i=>$(i).value.trim(),co=g('#cc');window.open(wa(`Hi Nishmitha, I am ${g('#cn')}.${co?' ('+co+')':''}\nAbout: ${$('#ct').value}\n${g('#cm')}`),'_blank','noopener')};
+$('#cf').onsubmit=e=>{e.preventDefault();const g=i=>$(i).value.trim(),co=g('#cc');window.open(wa(`Hi Nishmitha, I am ${g('#cn')}.${co?' ('+co+')':''}\nAbout: ${$('#ct').value}\n${g('#cm')}`),'_self')};
 show('fr');
 })();
 </script><button class="ngf" id="ngf" aria-label="Chat with NishGpt" aria-expanded="false" aria-controls="ngp"><svg class="c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <section class="ngp" id="ngp" role="dialog" aria-label="NishGpt chat" hidden><div class="ngh"><img class="ngl" id="nghimg" alt=""><div><b>NishGpt</b><small><i></i>Online</small></div><button id="ngsn" aria-label="Turn chat sounds off" aria-pressed="false"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button><button id="ngx" aria-label="Close chat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<div class="ngb" id="ngb" aria-live="polite"><div class="ngw"><img id="ngimg" alt="Nishmitha Acharya"><div>Hi, welcome! 👋 I’m NishGpt.<br>Ask me anything about Nishmitha, the most famous person near Hallihole and Kamalashile. Tap a question below or type your own.</div></div><div class="ngs" id="ngs"></div></div>
+<div class="ngb" id="ngb" aria-live="polite"><div class="ngw"><img id="ngimg" alt="Nishmitha Acharya"><div>Hi, welcome! 👋 I’m NishGpt, Nishmitha’s personal assistant.<br>Ask me anything about Nishmitha, the most famous person near Hallihole and Kamalashile. Tap a question below or type your own.</div></div><div class="ngs" id="ngs"></div></div>
 <div class="ngc" id="ngc"></div>
 <form class="ngi" id="ngi"><input id="ngin" placeholder="Type your question" maxlength="200" autocomplete="off" aria-label="Type your question"><button aria-label="Send"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button></form>
 <p class="ngn">NishGpt is an AI assistant and can make mistakes.</p></section>
@@ -433,7 +444,15 @@ const SG=['Tell me about Nishmitha in a few lines','What is she most famous for?
 const go=(l,h,k)=>({l,h,k});
 const ICN=['<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>','<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>','<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>','<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>','<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>','<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>'];
 const ERR={t:'Sorry, I could not reach my brain just now. Please try again in a moment, or message Nishmitha directly.',a:[go('WhatsApp her',WA)]};
-const add=(c,t,a)=>{(c==='me'?S.send:S.recv)();const d=document.createElement('div');d.className='ngm '+c;d.textContent=t;(a||[]).forEach(x=>{const l=document.createElement('a');l.href=x.h;l.textContent=x.l;if(x.k)l.className='k';if(/^http/.test(x.h)){l.target='_blank';l.rel='noopener'}else l.onclick=()=>{pn.hidden=true;f.setAttribute('aria-expanded','false')};d.appendChild(l)});b.appendChild(d);b.scrollTop=b.scrollHeight;return d};
+const inline=(el,s)=>{s.split(/(\*\*[^*]+\*\*|(?:\+91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b)/).forEach((p,i)=>{if(!p)return;if(!(i%2))return el.append(p);
+if(p.startsWith('**')){const s2=document.createElement('strong');inline(s2,p.slice(2,-2));return el.append(s2)}
+const l=document.createElement('a');l.className='tel';l.href='tel:+91'+p.replace(/\D/g,'').slice(-10);l.textContent=p;el.append(l)})};
+const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.replace(/<br\s*\/?>/g,' ').trim());
+const rich=(d,t)=>{const L=String(t).split('\n');let txt=[];const flush=()=>{const s=txt.join('\n').trim();txt=[];if(s)inline(d,s)};
+for(let i=0;i<L.length;i++){if(L[i].includes('|')&&/^[\s|:-]*-{2}[\s|:-]*$/.test(L[i+1]||'')){flush();d.classList.add('rich');const w=document.createElement('div');w.className='tw';const tb=document.createElement('table');
+const row=(l,tag)=>{const tr=tb.insertRow();cells(l).forEach(v=>{const c=document.createElement(tag);inline(c,v);tr.appendChild(c)})};
+row(L[i],'th');for(i+=2;i<L.length&&L[i].includes('|');i++)row(L[i],'td');i--;w.appendChild(tb);d.appendChild(w)}else txt.push(L[i].replace(/^#{1,6}\s+/,''))}flush()};
+const add=(c,t,a)=>{(c==='me'?S.send:S.recv)();const d=document.createElement('div');d.className='ngm '+c;if(c==='bot')rich(d,t);else d.textContent=t;(a||[]).forEach(x=>{const l=document.createElement('a');l.href=x.h;l.textContent=x.l;if(x.k)l.className='k';if(/^http/.test(x.h)){l.target='_blank';l.rel='noopener'}else if(x.h[0]==='#')l.onclick=()=>{pn.hidden=true;f.setAttribute('aria-expanded','false');document.documentElement.classList.remove('ngopen')};d.appendChild(l)});b.appendChild(d);b.scrollTop=b.scrollHeight;return d};
 /* ---- NishGpt backend connection ----
    To point at your server, set window.NISHGPT_API = 'https://api.yourdomain.com'
    in a script tag placed before this one.
@@ -457,10 +476,11 @@ catch(e){console.warn('NishGpt backend error:',e);r=ERR}
 t.remove();const d=add('bot',r.t,r.a);media(d,r.im,r.au);busy=false};
 const chips=(el)=>{el.innerHTML='';SG.forEach((x,i)=>{const c=document.createElement('button');c.type='button';c.innerHTML='<svg viewBox="0 0 24 24">'+ICN[i]+'</svg>';c.append(x);c.onclick=()=>ask(x);el.appendChild(c)})};
 chips($('ngs'));chips($('ngc'));
-const tog=o=>{const open=o??pn.hidden;(open?S.open:S.close)();pn.hidden=!open;f.setAttribute('aria-expanded',open);if(open)setTimeout(()=>inp.focus(),300)};
+const tog=o=>{const open=o??pn.hidden;(open?S.open:S.close)();pn.hidden=!open;f.setAttribute('aria-expanded',open);document.documentElement.classList.toggle('ngopen',open);if(open)setTimeout(()=>inp.focus(),300)};
 f.onclick=()=>tog();$('ngx').onclick=()=>tog(false);addEventListener('keydown',e=>{if(e.key==='Escape'&&!pn.hidden)tog(false)});
 $('ngi').onsubmit=e=>{e.preventDefault();ask(inp.value);inp.value=''};
 })();
 </script>
+<script>document.addEventListener('click',e=>{const a=e.target.closest('a[href^="tel:"]');if(!a||matchMedia('(pointer:coarse)').matches||!navigator.clipboard)return;const n=a.getAttribute('href').slice(4);navigator.clipboard.writeText(n).then(()=>{const m=document.createElement('div');m.setAttribute('role','status');m.textContent='Number copied: '+n;m.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;background:#111;color:#fff;padding:10px 18px;border-radius:999px;font:600 14px sans-serif';document.body.appendChild(m);setTimeout(()=>m.remove(),2500)}).catch(()=>{})})</script>
 <script>document.querySelectorAll('.fi').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.fi').forEach(o=>{if(o!==d)o.open=false})}))</script>
 </body></html>

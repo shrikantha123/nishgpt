@@ -3,6 +3,7 @@ from langchain_core.language_models import BaseLanguageModel
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from dataclasses import dataclass, field
+from pathlib import Path
 from exception.retrival_exception import SearchError
 
 
@@ -125,6 +126,12 @@ def format_context(documents: list) -> str:
     context_parts = []
     for i, doc in enumerate(documents, 1):
         content = doc.page_content if hasattr(doc, 'page_content') else str(doc)
-        context_parts.append(f"Document {i}:\n{content}")
+        metadata = getattr(doc, 'metadata', None) or {}
+        details = [f"type: {metadata.get('type') or metadata.get('content_type') or 'text'}"]
+        if metadata.get("page") is not None:
+            details.append(f"page: {metadata['page'] + 1}")  # stored 0-indexed
+        if metadata.get("source"):
+            details.append(f"source: {Path(str(metadata['source'])).name}")
+        context_parts.append(f"Note {i}\nMetadata: {', '.join(details)}\nContent:\n{content}")
     
     return "\n\n".join(context_parts)
