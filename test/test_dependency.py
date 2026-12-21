@@ -4,7 +4,7 @@ import os
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from dependency.injetion_sevice import get_injetion
+from dependency.injection_service import get_injetion
 from fastapi import Request
 from unittest.mock import Mock, AsyncMock
 

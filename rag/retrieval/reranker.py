@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 from exception.retrival_exception import SearchError
 
 if TYPE_CHECKING:
-    from langchain_jina import JinaRerank
+    from langchain_community.document_compressors.jina_rerank import JinaRerank
 
 
 async def rerank_documents(query: str, documents: list[Document], reranker: "JinaRerank") -> list[Document]:

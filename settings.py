@@ -6,8 +6,8 @@ from pathlib import Path
 class Settings(BaseSettings):
     """Main configuration settings for document processing.
 
-    Values can be overridden with ``NISHGPT_<FIELD>`` environment variables
-    or a ``.env`` file.
+    Values can be overridden with environment variables named after the field
+    (e.g. ``GROQ_API_KEY``, ``QDRANT_URL``) or a ``.env`` file.
     """
 
     model_config = SettingsConfigDict(
@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # LLM settings
     groq_api_key: str | None = Field(default=None, description="Groq API key for LLM")
-    llm_model: str = Field(default="llama-3.1-70b-versatile", description="LLM model name")
+    llm_model: str = Field(default="llama-3.3-70b-versatile", description="LLM model name")
     temperature: float = Field(default=0.7, description="LLM sampling temperature")
     max_tokens: int | None = Field(default=None, description="Maximum tokens for LLM generation")
 

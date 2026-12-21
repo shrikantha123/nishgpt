@@ -2,6 +2,7 @@ from langchain_qdrant import QdrantVectorStore
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.tools import BaseTool
 from langchain_core.messages import BaseMessage
+import json
 from typing import Optional, TYPE_CHECKING
 from settings import settings
 from rag.retrieval.retrieval import retrieve
@@ -11,7 +12,23 @@ from rag.generation.prompt import get_rag_prompt
 from exception.retrival_exception import SearchError
 
 if TYPE_CHECKING:
-    from langchain_jina import JinaRerank
+    from langchain_community.document_compressors.jina_rerank import JinaRerank
+
+
+def _extract_media(tool_outputs: list[str]) -> tuple[list[str], list[dict]]:
+    """Collect image URLs and audio items from the JSON payloads of media tools."""
+    images: list[str] = []
+    audios: list[dict] = []
+    for raw in tool_outputs:
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        images.extend(payload.get("images") or [])
+        audios.extend(payload.get("audios") or [])
+    return images, audios
 
 
 class ChatSession:
@@ -57,7 +74,8 @@ class Orchestrator:
         query: str,
         session_id: str = "default",
         system_prompt: Optional[str] = None,
-        use_reranking: bool = True
+        use_reranking: bool = True,
+        history: Optional[list] = None
     ) -> dict:
         """Run the chatbot to generate a response for the user query.
         
@@ -66,6 +84,8 @@ class Orchestrator:
             session_id: Session identifier for conversation history
             system_prompt: Optional custom system prompt
             use_reranking: Whether to use reranking
+            history: Conversation history sent by the client. When given it is used
+                instead of the server-side session store.
             
         Returns:
             Dict containing response and metadata
@@ -75,7 +95,9 @@ class Orchestrator:
         """
         try:
             # Get conversation history
-            history = self.chat_db.get_history(session_id)
+            use_client_history = history is not None
+            if not use_client_history:
+                history = self.chat_db.get_history(session_id)
             formatted_history = format_history(history)
             
             # Retrieve documents
@@ -92,7 +114,7 @@ class Orchestrator:
             prompt = get_rag_prompt(system_prompt)
             
             # Generate response
-            response = await generate_response(
+            generation = await generate_response(
                 prompt=prompt,
                 llm=self.llm,
                 query=query,
@@ -102,11 +124,17 @@ class Orchestrator:
             )
             
             # Store user message and response in history
-            self.chat_db.add_message(session_id, "user", query)
-            self.chat_db.add_message(session_id, "assistant", response)
-            
+            response = generation.content
+            if not use_client_history:
+                self.chat_db.add_message(session_id, "user", query)
+                self.chat_db.add_message(session_id, "assistant", response)
+
+            images, audios = _extract_media(generation.tool_outputs)
+
             return {
                 "response": response,
+                "images": images,
+                "audios": audios,
                 "sources": [doc.metadata for doc in documents if hasattr(doc, 'metadata')],
                 "document_count": len(documents)
             }

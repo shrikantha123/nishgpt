@@ -1,10 +1,16 @@
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.language_models import BaseLanguageModel
-from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
+from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, ToolMessage
 from langchain_core.tools import BaseTool
-from langchain_core.runnables import RunnableConfig
-from typing import Callable
+from dataclasses import dataclass, field
 from exception.retrival_exception import SearchError
+
+
+@dataclass
+class GenerationResult:
+    """LLM answer plus the raw output of every tool that was called."""
+    content: str
+    tool_outputs: list[str] = field(default_factory=list)
 
 
 async def generate_response(
@@ -15,9 +21,9 @@ async def generate_response(
     history: list[BaseMessage],
     tools: list[BaseTool] | None = None,
     max_tool_rounds: int = 4
-) -> str:
+) -> GenerationResult:
     """Generate a response using the LLM with optional tool calling.
-    
+
     Args:
         prompt: The prompt template to use
         llm: The language model instance
@@ -26,56 +32,54 @@ async def generate_response(
         history: Conversation history
         tools: Optional list of tools for the LLM to use
         max_tool_rounds: Maximum number of tool calling rounds
-        
+
     Returns:
-        The generated response text
-        
+        GenerationResult with the final text and any tool outputs
+
     Raises:
         SearchError: If generation fails
     """
     try:
-        messages = []
-        
-        # Build messages from prompt
-        if tools:
-            llm_with_tools = llm.bind_tools(tools)
-        else:
-            llm_with_tools = llm
-            
-        # Format the prompt with context and history
+        llm_with_tools = llm.bind_tools(tools) if tools else llm
+        tools_by_name = {t.name: t for t in (tools or [])}
+
         formatted_prompt = await prompt.ainvoke({
             "query": query,
             "context": context,
             "history": history
         })
-        
-        response = await llm_with_tools.ainvoke(formatted_prompt)
-        
-        # Handle tool calls if present
-        if tools and response.tool_calls:
+        # Keep the whole conversation (system + history + question) in the
+        # message list so follow-up LLM calls after a tool run still see it.
+        messages: list[BaseMessage] = list(formatted_prompt.to_messages())
+        tool_outputs: list[str] = []
+
+        response = await llm_with_tools.ainvoke(messages)
+
+        for _ in range(max_tool_rounds):
+            tool_calls = getattr(response, "tool_calls", None)
+            if not tools or not tool_calls:
+                break
+
             messages.append(response)
-            for _ in range(max_tool_rounds):
-                if not response.tool_calls:
-                    break
-                    
-                for call in response.tool_calls:
-                    tool_name = call["name"]
-                    tool_args = call["args"]
-                    
-                    # Find and execute the tool
-                    tool = next((t for t in tools if t.name == tool_name), None)
-                    if tool:
-                        tool_result = await tool.ainvoke(tool_args)
-                        messages.append(tool_result)
-                    else:
-                        messages.append(f"Tool {tool_name} not found")
-                
-                # Get next response
-                response = await llm_with_tools.ainvoke(messages)
-                messages.append(response)
-        
-        return response.content if hasattr(response, 'content') else str(response)
-        
+            for call in tool_calls:
+                tool = tools_by_name.get(call["name"])
+                if tool is None:
+                    messages.append(ToolMessage(
+                        content=f"Tool {call['name']} not found",
+                        tool_call_id=call["id"],
+                    ))
+                    continue
+                tool_message = await tool.ainvoke(call)  # returns a ToolMessage
+                messages.append(tool_message)
+                tool_outputs.append(str(tool_message.content))
+
+            response = await llm_with_tools.ainvoke(messages)
+
+        return GenerationResult(
+            content=response.content if hasattr(response, "content") else str(response),
+            tool_outputs=tool_outputs,
+        )
+
     except Exception as e:
         raise SearchError("GENERATION_FAILED", f"Failed to generate response: {str(e)}")
 

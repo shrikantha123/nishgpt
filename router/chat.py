@@ -1,17 +1,18 @@
 from fastapi import APIRouter, Depends, Request
-from schema.chat import ChatRequest, ChatResponse
+from schema.chat import AudioItem, ChatRequest, ChatResponse
 from service.orchestrator import Orchestrator
 from exception.retrival_exception import SearchError
 from dependency.chat_dependencies import get_orchestrator
+from tools.image_tool import show_images
+from tools.audio_tool import show_audios
 
 router = APIRouter(tags=["Chat"])
 
 
 async def get_orchestrator_from_request(request: Request) -> Orchestrator:
     """Dependency to get orchestrator from app state."""
-    # Assuming vectorstore is stored in app.state.vectorstore
     vectorstore = request.app.state.vectorstore
-    return get_orchestrator(vectorstore=vectorstore)
+    return get_orchestrator(vectorstore=vectorstore, tools=[show_images, show_audios])
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -30,13 +31,13 @@ async def chat(
     """
     result = await orchestrator.run_chatbot(
         query=request.message,
-        session_id="default",  # Can be enhanced to use user/session ID
         system_prompt=request.system,
-        use_reranking=True
+        use_reranking=True,
+        history=request.history,  # the client owns the conversation state
     )
     
     return ChatResponse(
         content=result["response"],
-        images=[],
-        audios=[]
+        images=result.get("images", []),
+        audios=[AudioItem(**a) for a in result.get("audios", [])],
     )
