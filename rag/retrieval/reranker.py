@@ -1,9 +1,23 @@
+import asyncio
+from weakref import WeakKeyDictionary
 from langchain_core.documents import Document
 from typing import TYPE_CHECKING
 from exception.retrival_exception import SearchError
 
 if TYPE_CHECKING:
     from langchain_community.document_compressors.jina_rerank import JinaRerank
+
+_MAX_CONCURRENT_RERANKS = 2
+_LOOP_SEMAPHORES: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+
+
+def _get_rerank_semaphore() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    sem = _LOOP_SEMAPHORES.get(loop)
+    if sem is None:
+        sem = asyncio.Semaphore(_MAX_CONCURRENT_RERANKS)
+        _LOOP_SEMAPHORES[loop] = sem
+    return sem
 
 
 async def rerank_documents(query: str, documents: list[Document], reranker: "JinaRerank") -> list[Document]:
@@ -24,7 +38,8 @@ async def rerank_documents(query: str, documents: list[Document], reranker: "Jin
         if not documents:
             return []
             
-        ranked_docs = await reranker.acompress_documents(query=query, documents=documents)
+        async with _get_rerank_semaphore():
+            ranked_docs = await reranker.acompress_documents(query=query, documents=documents)
         return ranked_docs
         
     except Exception as e:

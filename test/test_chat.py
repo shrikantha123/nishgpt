@@ -136,3 +136,101 @@ class TestChatRoute:
         assert body["audios"][0]["audio_url"] == "/static/audio/s.mp3"
         kwargs = fake.run_chatbot.call_args.kwargs
         assert kwargs["history"][0].content == "hi"
+
+    def test_chat_validation_errors(self):
+        app = FastAPI()
+        app.include_router(chat_router_module.router, prefix="/api/v1")
+        app.dependency_overrides[chat_router_module.get_orchestrator_from_request] = lambda: Mock()
+        client = TestClient(app)
+
+        assert client.post("/api/v1/chat", json={"message": "", "history": []}).status_code == 422
+        assert client.post("/api/v1/chat", json={"message": "a" * 5000, "history": []}).status_code == 422
+        assert client.post("/api/v1/chat", json={
+            "message": "hi",
+            "history": [{"role": "invalid_role", "content": "hello"}],
+        }).status_code == 422
+
+
+class TestRerankAndConcurrency:
+    @pytest.mark.asyncio
+    async def test_rerank_failure_falls_back_to_retrieved_docs(self, monkeypatch):
+        from langchain_core.documents import Document
+        from exception.retrival_exception import SearchError
+        import service.orchestrator as orch
+
+        docs = [Document(page_content="Nishmitha fact")]
+        monkeypatch.setattr(orch, "retrieve", AsyncMock(return_value=docs))
+        monkeypatch.setattr(orch, "rerank_documents", AsyncMock(side_effect=SearchError("RERANK_FAILED", "limit")))
+        captured = {}
+
+        async def fake_generate(**kwargs):
+            captured.update(kwargs)
+            return GenerationResult(content="fallback ok")
+
+        monkeypatch.setattr(orch, "generate_response", fake_generate)
+
+        o = Orchestrator(vectorstore=Mock(), llm=Mock(), reranker=Mock())
+        result = await o.run_chatbot("q", use_reranking=True)
+        assert result["response"] == "fallback ok"
+        assert "Nishmitha fact" in captured["context"]
+
+    @pytest.mark.asyncio
+    async def test_rerank_semaphore_limits_concurrency(self):
+        import asyncio
+        from langchain_core.documents import Document
+        from rag.retrieval.reranker import rerank_documents
+
+        in_flight = 0
+        max_seen = 0
+
+        class SlowReranker:
+            async def acompress_documents(self, query, documents):
+                nonlocal in_flight, max_seen
+                in_flight += 1
+                max_seen = max(max_seen, in_flight)
+                await asyncio.sleep(0.02)
+                in_flight -= 1
+                return documents
+
+        reranker = SlowReranker()
+        docs = [Document(page_content="doc")]
+        await asyncio.gather(*[rerank_documents("q", docs, reranker) for _ in range(6)])
+        assert max_seen <= 2
+
+    @pytest.mark.asyncio
+    async def test_concurrent_chat_histories_isolated(self, monkeypatch):
+        import asyncio
+        import service.orchestrator as orch
+
+        monkeypatch.setattr(orch, "retrieve", AsyncMock(return_value=[]))
+
+        async def echo_history_generate(**kwargs):
+            first_msg = kwargs["history"][0].content if kwargs["history"] else ""
+            return GenerationResult(content=first_msg)
+
+        monkeypatch.setattr(orch, "generate_response", echo_history_generate)
+        o = Orchestrator(vectorstore=Mock(), llm=Mock())
+
+        results = await asyncio.gather(*[
+            o.run_chatbot("q", history=[{"role": "user", "content": f"secret_{i}"}], use_reranking=False)
+            for i in range(10)
+        ])
+        for i, res in enumerate(results):
+            assert res["response"] == f"secret_{i}"
+
+
+from settings import settings
+
+
+@pytest.mark.skipif(not settings.groq_api_key, reason="needs GROQ_API_KEY")
+def test_live_groq_model_is_available():
+    import httpx
+
+    r = httpx.get(
+        "https://api.groq.com/openai/v1/models",
+        headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+        timeout=15,
+    )
+    assert r.status_code == 200
+    available = {m["id"] for m in r.json().get("data", [])}
+    assert settings.llm_model in available

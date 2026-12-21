@@ -54,3 +54,12 @@ class TestImageTool:
     async def test_show_images_tool_metadata(self):
         assert show_images.name == "show_images"
         assert "number_of_images" in show_images.args
+
+    @pytest.mark.asyncio
+    async def test_show_images_defaults_when_omitted_or_none(self):
+        for args in ({}, {"number_of_images": None}):
+            result = await show_images.ainvoke(args)
+            payload = json.loads(result)
+            assert payload["shown"] is True
+            assert payload["count"] == 3
+            assert len(payload["images"]) == 3
